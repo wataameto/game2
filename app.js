@@ -21,6 +21,9 @@ const state = {
   // Pointer Controls (目的地クリック移動用)
   targetPos: null,
   
+  // Game Difficulty ('easy', 'normal', 'hard')
+  difficulty: 'normal',
+  
   // Arena Configuration
   arena: {
     cx: 0,
@@ -315,8 +318,12 @@ class Bumper {
     if (now - this.lastDashTime > this.dashCooldown) {
       this.lastDashTime = now;
       
-      // WAVEが進むほど敵のダッシュ頻度をアップ (WAVE1で平均2秒、WAVE10で平均0.8秒など)
-      const cooldownReduction = 1.0 + (state.wave - 1) * 0.12;
+      // 難易度によるクールダウン補正 (ハードはダッシュしまくる)
+      let diffCooldownMult = 1.0;
+      if (state.difficulty === 'easy') diffCooldownMult = 0.6;
+      if (state.difficulty === 'hard') diffCooldownMult = 1.4;
+      
+      const cooldownReduction = (1.0 + (state.wave - 1) * 0.12) * diffCooldownMult;
       this.dashCooldown = (Math.random() * 2000 + 1000) / cooldownReduction;
       
       let targetX = cx;
@@ -332,8 +339,12 @@ class Bumper {
       
       const angle = Math.atan2(targetY - this.y, targetX - this.x);
       
-      // WAVEが進むほどダッシュパワーを強化 (WAVEごとに3%上昇)
-      const powerScale = 1.0 + (state.wave - 1) * 0.03;
+      // 難易度によるパワー補正 (ハードは突撃力が非常に強い)
+      let diffPowerMult = 1.0;
+      if (state.difficulty === 'easy') diffPowerMult = 0.75;
+      if (state.difficulty === 'hard') diffPowerMult = 1.25;
+      
+      const powerScale = (1.0 + (state.wave - 1) * 0.03) * diffPowerMult;
       
       let power = 3.5 * powerScale;
       if (this.type === 'speedy') power = 6.0 * powerScale;
@@ -626,13 +637,18 @@ function startGame() {
   state.targetPos = null;
   state.arena.radius = state.arena.baseRadius; // アリーナのサイズをリセット
   
+  // 難易度に応じたプレイヤーの質量設定 (ハードは非常に軽く、敵に吹き飛ばされやすくなる！)
+  let playerMass = 1400;
+  if (state.difficulty === 'easy') playerMass = 2400;
+  if (state.difficulty === 'hard') playerMass = 680;
+  
   // プレイヤー生成 (アリーナの中央、巨大な鉄球ゼリー)
   state.player = new Bumper(
     state.arena.cx,
     state.arena.cy,
     35, // 半径 (巨大サイズ)
-    '#8ecae6', // ソーダブルー (パステル)
-    1500, // 質量 (圧倒的重さ)
+    '#00b4d8', // 濃いソーダブルー
+    playerMass,
     'player'
   );
   
@@ -702,22 +718,27 @@ function spawnEnemyRandomly(types = ['enemy']) {
   
   const selectedType = types[Math.floor(Math.random() * types.length)];
   
+  // 難易度に応じた敵の基本質量スケール (ハードは敵の質量がさらに1.3倍に重くなる)
+  let diffEnemyMassScale = 1.0;
+  if (state.difficulty === 'easy') diffEnemyMassScale = 0.8;
+  if (state.difficulty === 'hard') diffEnemyMassScale = 1.3;
+  
   // WAVE進行に応じたスケール係数 (WAVEが進むほど敵が大きく、重くなる)
   const waveScale = 1.0 + (state.wave - 1) * 0.09;
   const sizeScale = 1.0 + (state.wave - 1) * 0.02;
   
   let radius = 20 * sizeScale;
-  let color = '#ff85a1'; // イチゴピンク (Normal)
-  let mass = 20 * waveScale;
+  let color = '#ff4d6d'; // 濃いイチゴピンク (Normal)
+  let mass = 20 * waveScale * diffEnemyMassScale;
   
   if (selectedType === 'speedy') {
     radius = 16 * sizeScale;
-    color = '#b7e4c7'; // ミントグリーン
-    mass = 12 * waveScale;
+    color = '#40c9a2'; // 濃いミントグリーン
+    mass = 12 * waveScale * diffEnemyMassScale;
   } else if (selectedType === 'heavy') {
     radius = 28 * sizeScale;
-    color = '#ffd166'; // プリンイエロー
-    mass = 75 * waveScale;
+    color = '#fca311'; // 濃いプリンオレンジ/イエロー
+    mass = 75 * waveScale * diffEnemyMassScale;
   }
   
   state.enemies.push(new Bumper(x, y, radius, color, mass, selectedType));
@@ -859,8 +880,11 @@ function gameLoop() {
   const activeEnemiesCount = state.enemies.filter(e => !e.isFalling).length;
   if (state.gameState === 'playing') {
     if (activeEnemiesCount > 0) {
-      // 敵が残っている間は、じわじわ縮小 (WAVEが進むほど縮小スピードアップ)
-      const shrinkSpeed = 0.08 + (state.wave * 0.015);
+      // 難易度に応じた縮小スピードの切り替え (やさしいはほとんど縮まない、ハードは凄まじく速い)
+      let shrinkSpeed = 0.08 + (state.wave * 0.015);
+      if (state.difficulty === 'easy') shrinkSpeed = 0.015;
+      if (state.difficulty === 'hard') shrinkSpeed = 0.20 + (state.wave * 0.035);
+      
       state.arena.radius = Math.max(125, state.arena.radius - shrinkSpeed);
     } else {
       // 敵が全滅したら、次のWAVE開始に向けてアリーナを元のサイズへ滑らかに復元
@@ -1094,6 +1118,17 @@ function setupUI() {
   const shareBtn = document.getElementById('share-btn');
   const gameoverDialog = document.getElementById('gameover-dialog');
   
+  // 難易度切り替えトグルのハンドリング
+  const diffBtns = document.querySelectorAll('.btn-diff');
+  diffBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      diffBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.difficulty = btn.dataset.diff;
+      playSound('hit', 0.8); // 選択音
+    });
+  });
+  
   startBtn.addEventListener('click', startGame);
   restartBtn.addEventListener('click', () => {
     gameoverDialog.close();
@@ -1103,7 +1138,7 @@ function setupUI() {
   quitBtn.addEventListener('click', quitGame);
   
   shareBtn.addEventListener('click', () => {
-    const textToCopy = `【ぷにぷにアリーナ】ぷるぷる押し出しバトル！\n到達WAVE: WAVE ${state.wave}\nおとしたゼリー: ${state.defeated}匹\nぷにっと吹き飛ばして生き残れ！🍮💥\n#ぷにぷにアリーナ`;
+    const textToCopy = `【ぷにぷにアリーナ】ぷるぷる押し出しバトル！\n難易度: ${state.difficulty === 'easy' ? 'やさしい' : state.difficulty === 'hard' ? 'ハード' : 'ふつう'}\n到達WAVE: WAVE ${state.wave}\nおとしたゼリー: ${state.defeated}匹\nぷにっと吹き飛ばして生き残れ！🍮💥\n#ぷにぷにアリーナ`;
     
     navigator.clipboard.writeText(textToCopy).then(() => {
       const toast = document.createElement('div');

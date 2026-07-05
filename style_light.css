@@ -8,13 +8,13 @@
   --glass-border: rgba(255, 182, 193, 0.4); /* 桜色の境界線 */
   --glass-shadow: rgba(255, 150, 180, 0.08); /* ピンクの柔らかい影 */
 
-  /* Cute Pastel Colors (OKLCH) */
-  --neon-cyan: oklch(0.72 0.16 200);      /* ソーダブルー */
-  --neon-magenta: oklch(0.7 0.22 345);    /* イチゴピンク */
-  --neon-yellow: oklch(0.85 0.15 90);     /* レモンイエロー */
-  --neon-green: oklch(0.8 0.16 140);      /* メロンマスカット */
-  --neon-red: oklch(0.68 0.18 20);        /* チェリーレッド */
-  --neon-purple: oklch(0.75 0.14 290);    /* ブルーベリーパープル */
+  /* Cute Bold/Vivid Pop Colors (OKLCH - パステルより濃い色合い) */
+  --neon-cyan: oklch(0.64 0.20 210);      /* 濃いソーダブルー */
+  --neon-magenta: oklch(0.58 0.24 350);    /* 濃いイチゴピンク */
+  --neon-yellow: oklch(0.80 0.18 85);       /* 濃いプリンイエロー */
+  --neon-green: oklch(0.68 0.21 140);      /* 濃いメロングリーン */
+  --neon-red: oklch(0.54 0.22 22);         /* 濃いチェリーレッド */
+  --neon-purple: oklch(0.60 0.19 285);      /* 濃い巨峰パープル */
   
   --in-oklch: ;
 }
@@ -269,6 +269,67 @@ body {
   font-weight: 900;
   color: var(--neon-magenta);
   text-shadow: 0 3px 6px rgba(255, 105, 180, 0.15);
+}
+
+/* Difficulty Selector */
+.difficulty-select-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.diff-label {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--text-secondary);
+  text-align: center;
+  letter-spacing: 0.05em;
+}
+
+.difficulty-select {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  background: rgba(17, 22, 37, 0.04);
+  padding: 6px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 105, 180, 0.15);
+}
+
+.btn-diff {
+  background: transparent;
+  border: none;
+  padding: 10px 14px;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+  border-radius: 12px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.btn-diff:hover {
+  transform: scale(1.05);
+}
+
+.btn-diff[data-diff="easy"].active {
+  background: #ffe53b;
+  color: #111;
+  box-shadow: 0 4px 10px rgba(255, 229, 59, 0.3);
+}
+
+.btn-diff[data-diff="normal"].active {
+  background: #00b4d8;
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(0, 180, 216, 0.3);
+}
+
+.btn-diff[data-diff="hard"].active {
+  background: #ff4d6d;
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(255, 77, 109, 0.3);
 }
 
 /* Primary Action button */
