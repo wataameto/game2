@@ -1132,21 +1132,13 @@ function drawDragIndicator(ctx) {
 // --- Interaction / Control Logics ---
 
 function setupControls() {
-  const getMousePos = (e) => {
-    const rect = state.canvas.getBoundingClientRect();
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-    return {
-      x: clientX - rect.left,
-      y: clientY - rect.top
-    };
-  };
-  
   const handleTriggerDash = (e) => {
     if (state.gameState !== 'playing' || state.player.isFalling) return;
     initAudio();
     
-    const pos = getMousePos(e);
+    const rect = state.canvas.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const clickY = e.clientY - rect.top;
     const now = performance.now();
     
     // クールダウン判定 (400ms)
@@ -1154,7 +1146,7 @@ function setupControls() {
       state.player.lastDashTime = now;
       
       // プレイヤーからタップ位置へのベクトル
-      const angle = Math.atan2(pos.y - state.player.y, pos.x - state.player.x);
+      const angle = Math.atan2(clickY - state.player.y, clickX - state.player.x);
       
       // ダッシュのパワー
       let power = 17.5;
@@ -1187,14 +1179,8 @@ function setupControls() {
     }
   };
   
-  // PC listeners (単にクリックした瞬間に実行)
-  state.canvas.addEventListener('mousedown', handleTriggerDash);
-  
-  // Touch listeners (mobile)
-  state.canvas.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-    handleTriggerDash(e);
-  }, { passive: false });
+  // PC / モバイル 共通で pointerdown イベントを監視 (touch-action: none との組み合わせで完全に機能します)
+  state.canvas.addEventListener('pointerdown', handleTriggerDash);
 }
 
 // 浮遊テキスト通知
