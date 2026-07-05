@@ -298,8 +298,8 @@ class Bumper {
   }
   
   update(cx, cy, arenaRadius) {
-    // 摩擦 (重厚感を出すため、かなり減速を早くする)
-    const friction = 0.91;
+    // 摩擦 (プレイヤーは極めて重くすぐ止まる、敵は快適に滑る)
+    const friction = this.type === 'player' ? 0.82 : 0.985;
     this.vx *= friction;
     this.vy *= friction;
     
@@ -435,7 +435,7 @@ class Bumper {
       
       // チャージ完了（ダッシュ可能）状態のインジケーター
       const now = performance.now();
-      const isReady = now - this.lastDashTime > 500; // 500ms クールダウン
+      const isReady = now - this.lastDashTime > 350; // 350ms クールダウン (小刻みに連打可能に)
       
       if (isReady && !this.isFalling) {
         ctx.strokeStyle = 'rgba(0, 240, 255, 0.4)';
@@ -702,9 +702,9 @@ function startGame() {
   state.player = new Bumper(
     state.arena.cx,
     state.arena.cy,
-    24, // 半径 (少し大きくして重厚感をプラス)
+    35, // 半径 (巨大鉄球サイズにアップ)
     '#00f0ff', // シアン
-    90, // 質量 (重戦車のようにずっしり重く)
+    1500, // 質量 (圧倒的重さ、敵にぶつかられてもビクともしない)
     'player'
   );
   
@@ -1030,15 +1030,15 @@ function drawArena(ctx) {
   ctx.arc(arena.cx, arena.cy, arena.radius, 0, Math.PI * 2);
   ctx.stroke();
   
-  // 内側のすりガラス効果＆グリッド模様
+  // 内側のすりガラス効果＆グリッド模様 (ライトモード用に白さを強調)
   ctx.shadowBlur = 0;
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.01)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
   ctx.beginPath();
   ctx.arc(arena.cx, arena.cy, arena.radius, 0, Math.PI * 2);
   ctx.fill();
   
-  // アリーナ内部のグリッド（少し暗く控えめに）
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+  // アリーナ内部のグリッド（ライトモード用の薄い黒色のグリッド線）
+  ctx.strokeStyle = 'rgba(17, 22, 37, 0.04)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   const step = 40;
@@ -1141,15 +1141,15 @@ function setupControls() {
     const clickY = e.clientY - rect.top;
     const now = performance.now();
     
-    // クールダウン判定 (500ms)
-    if (now - state.player.lastDashTime > 500) {
+    // クールダウン判定 (350ms)
+    if (now - state.player.lastDashTime > 350) {
       state.player.lastDashTime = now;
       
       // プレイヤーからタップ位置へのベクトル
       const angle = Math.atan2(clickY - state.player.y, clickX - state.player.x);
       
-      // ダッシュのパワー (重戦車のようにずっしり遅く)
-      let power = 6.5;
+      // ダッシュのパワー (超・重量鉄球ダッシュ)
+      let power = 4.2;
       
       // パワーアップ補正
       if (state.activePowerup && state.activePowerup.type === 'boost') {

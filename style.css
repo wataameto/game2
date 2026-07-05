@@ -1,19 +1,19 @@
-/* Theme Variables */
+/* Theme Variables - LIGHT MODE */
 :root {
-  --bg-color: #05040a;
-  --text-primary: #ffffff;
-  --text-secondary: rgba(255, 255, 255, 0.6);
-  --glass-bg: rgba(255, 255, 255, 0.04);
-  --glass-bg-hover: rgba(255, 255, 255, 0.08);
-  --glass-border: rgba(255, 255, 255, 0.08);
-  --glass-shadow: rgba(0, 0, 0, 0.5);
+  --bg-color: #f3f5f9;
+  --text-primary: #111625;
+  --text-secondary: rgba(17, 22, 37, 0.6);
+  --glass-bg: rgba(255, 255, 255, 0.7);
+  --glass-bg-hover: rgba(255, 255, 255, 0.85);
+  --glass-border: rgba(17, 22, 37, 0.08);
+  --glass-shadow: rgba(31, 38, 135, 0.08);
 
-  /* Neon Glow Colors (OKLCH) */
-  --neon-cyan: oklch(0.75 0.2 195);
-  --neon-magenta: oklch(0.65 0.25 330);
-  --neon-yellow: oklch(0.85 0.18 90);
-  --neon-green: oklch(0.78 0.2 140);
-  --neon-red: oklch(0.62 0.22 25);
+  /* Neon colors styled for light background */
+  --neon-cyan: oklch(0.65 0.2 195);
+  --neon-magenta: oklch(0.58 0.22 330);
+  --neon-yellow: oklch(0.75 0.16 90);
+  --neon-green: oklch(0.68 0.18 140);
+  --neon-red: oklch(0.55 0.2 25);
   
   --in-oklch: ;
 }
@@ -45,7 +45,7 @@ body {
   -webkit-user-select: none;
 }
 
-/* Background Cyber Grid Pattern */
+/* Background Cyber Grid Pattern - Dark lines for light theme */
 .grid-overlay {
   position: absolute;
   top: 0;
@@ -53,22 +53,22 @@ body {
   width: 100%;
   height: 100%;
   background-image: 
-    linear-gradient(rgba(255, 255, 255, 0.015) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
+    linear-gradient(rgba(17, 22, 37, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(17, 22, 37, 0.03) 1px, transparent 1px);
   background-size: 40px 40px;
   background-position: center center;
   z-index: 0;
   pointer-events: none;
 }
 
-/* Giant background ambient glows */
+/* Background ambient glows - Soft pastel glows for light mode */
 .bg-glow {
   position: absolute;
   width: 50vw;
   height: 50vw;
   border-radius: 50%;
   filter: blur(140px);
-  opacity: 0.12;
+  opacity: 0.15;
   pointer-events: none;
   z-index: 0;
   animation: glow-drift 25s infinite ease-in-out alternate;
@@ -116,19 +116,19 @@ body {
   transform: scale(1);
 }
 
-/* Glassmorphism Styles */
+/* Glassmorphism Styles (Light Mode optimized) */
 .glass {
   background: var(--glass-bg);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--glass-border);
   border-radius: 24px;
   box-shadow: 0 10px 40px 0 var(--glass-shadow);
 }
 
 .glass-light {
-  background: rgba(255, 255, 255, 0.015);
-  border: 1px solid rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.4);
+  border: 1px solid rgba(17, 22, 37, 0.05);
   border-radius: 16px;
   backdrop-filter: blur(8px);
 }
@@ -148,11 +148,11 @@ body {
   font-size: 3.5rem;
   font-weight: 900;
   letter-spacing: 0.08em;
-  background: linear-gradient(135deg var(--in-oklch), #ffffff 20%, var(--neon-cyan));
+  background: linear-gradient(135deg var(--in-oklch), var(--text-primary) 20%, var(--neon-cyan));
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 20px rgba(0, 191, 255, 0.3));
+  filter: drop-shadow(0 4px 10px rgba(0, 191, 255, 0.15));
   line-height: 1.05;
 }
 
@@ -162,18 +162,18 @@ body {
   font-weight: 300;
   letter-spacing: 0.4em;
   color: var(--text-primary);
-  background: linear-gradient(135deg var(--in-oklch), var(--neon-magenta), #ffffff 80%);
+  background: linear-gradient(135deg var(--in-oklch), var(--neon-magenta), var(--text-primary) 80%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 15px rgba(255, 0, 128, 0.2));
+  filter: drop-shadow(0 4px 10px rgba(255, 0, 128, 0.1));
   margin-top: 6px;
 }
 
 .subtitle {
   font-size: 1rem;
   color: var(--text-secondary);
-  font-weight: 300;
+  font-weight: 400;
   margin-top: 10px;
 }
 
@@ -191,7 +191,7 @@ body {
   font-weight: 700;
   color: var(--neon-cyan);
   margin-bottom: 12px;
-  border-bottom: 1px solid rgba(0, 191, 255, 0.2);
+  border-bottom: 1px solid rgba(0, 191, 255, 0.15);
   padding-bottom: 6px;
 }
 
@@ -221,13 +221,11 @@ body {
 
 /* Highlight Colors for Text */
 .color-player {
-  color: #00f0ff;
-  text-shadow: 0 0 8px rgba(0, 240, 255, 0.3);
+  color: var(--neon-cyan);
   font-weight: 700;
 }
 .color-enemy {
-  color: #ff007f;
-  text-shadow: 0 0 8px rgba(255, 0, 127, 0.3);
+  color: var(--neon-magenta);
   font-weight: 700;
 }
 
@@ -255,8 +253,8 @@ body {
 .stat-value {
   font-size: 1.8rem;
   font-weight: 900;
-  color: var(--neon-yellow);
-  text-shadow: 0 0 10px rgba(255, 230, 0, 0.3);
+  color: var(--neon-magenta);
+  text-shadow: 0 2px 8px rgba(255, 0, 128, 0.15);
 }
 
 /* Primary Action button */
@@ -272,7 +270,7 @@ body {
   cursor: pointer;
   font-family: inherit;
   transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-  box-shadow: 0 8px 25px rgba(0, 191, 255, 0.25);
+  box-shadow: 0 6px 20px rgba(0, 191, 255, 0.2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -282,8 +280,8 @@ body {
 
 .btn-action:hover {
   transform: translateY(-2px);
-  box-shadow: 0 10px 30px rgba(255, 0, 128, 0.4);
-  filter: brightness(1.1);
+  box-shadow: 0 8px 25px rgba(255, 0, 128, 0.3);
+  filter: brightness(1.05);
 }
 
 .btn-action:active {
@@ -295,19 +293,20 @@ body {
 }
 
 @keyframes neon-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(0, 191, 255, 0.4); }
+  0% { box-shadow: 0 0 0 0 rgba(0, 191, 255, 0.3); }
   70% { box-shadow: 0 0 0 15px rgba(0, 191, 255, 0); }
   100% { box-shadow: 0 0 0 0 rgba(0, 191, 255, 0); }
 }
 
 .lobby-footer {
   font-size: 0.8rem;
-  color: rgba(255, 255, 255, 0.25);
+  color: var(--text-secondary);
+  opacity: 0.8;
 }
 
 /* --- Game Screen HUD --- */
 #game-screen {
-  background: radial-gradient(circle at center var(--in-oklch), #0f0b21 0%, #030206 100%);
+  background: radial-gradient(circle at center var(--in-oklch), #f9fafb 0%, #ebedf3 100%);
 }
 
 #game-canvas {
@@ -354,29 +353,26 @@ body {
 .hud-value {
   font-size: 1.5rem;
   font-weight: 900;
-  color: #fff;
+  color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
 
 #wave-val {
   color: var(--neon-cyan);
-  text-shadow: 0 0 10px rgba(0, 240, 255, 0.4);
 }
 
 #defeated-val {
   color: var(--neon-magenta);
-  text-shadow: 0 0 10px rgba(255, 0, 127, 0.4);
 }
 
 #multiplier-val {
-  color: var(--neon-yellow);
-  text-shadow: 0 0 10px rgba(255, 230, 0, 0.4);
+  color: var(--neon-red);
 }
 
 .btn-icon {
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
-  color: #fff;
+  color: var(--text-primary);
   width: 44px;
   height: 44px;
   border-radius: 50%;
@@ -385,11 +381,13 @@ body {
   justify-content: center;
   cursor: pointer;
   transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 }
 
 .btn-icon:hover {
-  background: rgba(255, 0, 0, 0.15);
-  border-color: rgba(255, 0, 0, 0.3);
+  background: rgba(255, 0, 0, 0.08);
+  border-color: rgba(255, 0, 0, 0.2);
+  color: #ff0033;
   transform: scale(1.05);
 }
 
@@ -422,25 +420,24 @@ body {
   font-size: 0.8rem;
   font-weight: 900;
   letter-spacing: 0.08em;
-  color: var(--neon-yellow);
+  color: var(--neon-cyan);
 }
 
 .powerup-progress-bar {
   flex: 1;
   height: 6px;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(0, 0, 0, 0.05);
   border-radius: 3px;
   overflow: hidden;
 }
 
 .powerup-progress-fill {
   height: 100%;
-  background: var(--neon-yellow);
-  box-shadow: 0 0 8px var(--neon-yellow);
+  background: var(--neon-cyan);
   width: 100%;
 }
 
-/* Floating HUD text (e.g. Wave Clear, Double Kill, Smash) */
+/* Floating HUD text */
 .message-overlay-container {
   position: absolute;
   top: 0;
@@ -458,7 +455,7 @@ body {
   font-style: italic;
   font-size: 2.2rem;
   text-transform: uppercase;
-  color: #fff;
+  color: var(--text-primary);
   opacity: 0;
   animation: float-pop-up 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   white-space: nowrap;
@@ -490,10 +487,9 @@ dialog#gameover-dialog {
   max-width: 480px;
   padding: 36px 28px;
   outline: none;
-  color: #fff;
+  color: var(--text-primary);
   z-index: 100;
-
-  /* Modern CSS popover animation */
+  
   transition: display 0.4s allow-discrete, overlay 0.4s allow-discrete, opacity 0.4s ease, transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
   opacity: 0;
   transform: scale(0.88);
@@ -512,8 +508,9 @@ dialog#gameover-dialog[open] {
 }
 
 dialog#gameover-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.75);
+  background: rgba(255, 255, 255, 0.4);
   backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   opacity: 0;
   transition: display 0.4s allow-discrete, overlay 0.4s allow-discrete, opacity 0.4s ease;
 }
@@ -543,7 +540,7 @@ dialog#gameover-dialog[open]::backdrop {
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 15px rgba(255, 0, 50, 0.3));
+  filter: drop-shadow(0 4px 10px rgba(255, 0, 50, 0.15));
 }
 
 .dialog-subtitle {
@@ -559,7 +556,7 @@ dialog#gameover-dialog[open]::backdrop {
 }
 
 .result-stat-item {
-  background: rgba(255, 255, 255, 0.02);
+  background: rgba(0, 0, 0, 0.015);
   border: 1px solid var(--glass-border);
   padding: 18px;
   border-radius: 16px;
@@ -579,18 +576,16 @@ dialog#gameover-dialog[open]::backdrop {
 .result-stat-value {
   font-size: 2.2rem;
   font-weight: 900;
-  color: #fff;
+  color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
 
 #result-wave {
   color: var(--neon-cyan);
-  text-shadow: 0 0 10px rgba(0, 240, 255, 0.3);
 }
 
 #result-defeated {
   color: var(--neon-magenta);
-  text-shadow: 0 0 10px rgba(255, 0, 127, 0.3);
 }
 
 .result-message-box {
@@ -618,19 +613,19 @@ dialog#gameover-dialog[open]::backdrop {
   cursor: pointer;
   font-family: inherit;
   transition: all 0.3s ease;
-  box-shadow: 0 4px 15px rgba(0, 191, 255, 0.25);
+  box-shadow: 0 4px 15px rgba(0, 191, 255, 0.2);
 }
 
 .btn-primary:hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(255, 0, 128, 0.35);
+  box-shadow: 0 6px 20px rgba(255, 0, 128, 0.25);
 }
 
 .btn-secondary {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(0, 0, 0, 0.02);
   border: 1px solid var(--glass-border);
   border-radius: 12px;
-  color: #fff;
+  color: var(--text-primary);
   padding: 14px;
   font-size: 0.95rem;
   font-weight: 700;
@@ -640,7 +635,7 @@ dialog#gameover-dialog[open]::backdrop {
 }
 
 .btn-secondary:hover {
-  background: var(--glass-bg-hover);
+  background: rgba(0, 0, 0, 0.05);
   border-color: var(--text-secondary);
 }
 
@@ -650,16 +645,16 @@ dialog#gameover-dialog[open]::backdrop {
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%) translateY(100px);
-  background: rgba(0, 240, 255, 0.15);
+  background: rgba(255, 255, 255, 0.9);
   border: 1px solid var(--neon-cyan);
-  color: #fff;
+  color: var(--text-primary);
   padding: 12px 24px;
   border-radius: 30px;
   font-size: 0.9rem;
   font-weight: 700;
   z-index: 200;
   backdrop-filter: blur(10px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
   transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.4s ease;
   opacity: 0;
   pointer-events: none;
@@ -670,7 +665,7 @@ dialog#gameover-dialog[open]::backdrop {
   opacity: 1;
 }
 
-/* Reduced Motion Preferences */
+/* Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
   .bg-glow, .pulse, .hud-float-msg, .btn-action {
     animation: none !important;
