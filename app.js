@@ -262,8 +262,8 @@ class Bumper {
   }
   
   update(cx, cy, arenaRadius) {
-    // 摩擦 (プレイヤーは「おすもうさん」のように重く、敵はスイスイ滑る)
-    const friction = this.type === 'player' ? 0.95 : 0.985;
+    // 摩擦 (プレイヤーも氷の上のようにツルツルと滑る慣性をつけ、少しやりにくくする)
+    const friction = this.type === 'player' ? 0.975 : 0.985;
     this.vx *= friction;
     this.vy *= friction;
     
@@ -677,9 +677,13 @@ function startWave() {
   
   const isBossWave = state.wave % 5 === 0;
   
-  if (isBossWave) {
     const waveScale = 1.0 + (state.wave - 5) * 0.12;
     const bossRadius = 50 * (1.0 + (state.wave - 5) * 0.02);
+    
+    // 変数定義を復元してクラッシュを防ぐ
+    const spawnAngle = Math.random() * Math.PI * 2;
+    const bossX = state.arena.cx + Math.cos(spawnAngle) * (state.arena.radius * 0.5);
+    const bossY = state.arena.cy + Math.sin(spawnAngle) * (state.arena.radius * 0.5);
     
     state.enemies.push(new Bumper(
       bossX, bossY,
@@ -892,18 +896,16 @@ function gameLoop() {
     }
   }
   
-  // 2. プレイヤーの目的地への自動加速移動 (徐々に加速 ＆ 到着前に自動減速)
+  // 2. プレイヤーの目的地への自動加速移動 (徐々に加速 ＆ 氷の上のスライド慣性)
   if (state.targetPos && state.player && !state.player.isFalling) {
     const p = state.player;
     const dx = state.targetPos.x - p.x;
     const dy = state.targetPos.y - p.y;
     const dist = Math.hypot(dx, dy);
     
-    if (dist < 6) {
-      // 目的地にほぼ到着したら、目標をクリアして速度も完全に0にして静止させる
+    // 目的地手前 25px で目標をクリアするが、速度は0にせず「ズサーッ」と滑り込ませる (ぴったり止まれないやりにくさ)
+    if (dist < 25) {
       state.targetPos = null;
-      p.vx = 0;
-      p.vy = 0;
     } else {
       const angle = Math.atan2(dy, dx);
       
@@ -913,17 +915,17 @@ function gameLoop() {
         targetSpeed = 13.0;
       }
       
-      // 目的地手前 70px からイージング（徐々にスピードを落とす）
-      if (dist < 70) {
-        targetSpeed *= (dist / 70);
+      // 目的地手前 80px からイージング（徐々にスピードを落とす）
+      if (dist < 80) {
+        targetSpeed *= (dist / 80);
       }
       
-      // 現在の速度から目標速度に向けて滑らかに追従・加速させる (イージング係数 0.08)
+      // イージング係数を 0.08 から 0.045 に下げることで、方向転換やブレーキの反応を遅くし、氷を滑る慣性を再現
       const targetVx = Math.cos(angle) * targetSpeed;
       const targetVy = Math.sin(angle) * targetSpeed;
       
-      p.vx += (targetVx - p.vx) * 0.08;
-      p.vy += (targetVy - p.vy) * 0.08;
+      p.vx += (targetVx - p.vx) * 0.045;
+      p.vy += (targetVy - p.vy) * 0.045;
       
       // 移動中の泡エフェクト
       if (Math.random() < 0.2) {
