@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bumper Neon Arena - 爽快ぶつかり合いおはじきバトル</title>
+  <meta name="description" content="ネオン輝く円形アリーナで、迫りくる丸いエネミーを体当たりで弾き飛ばし、奈落に落とす爽快おはじき物理アクションブラウザゲーム。ストレス解消にぴったり！">
+  
+  <!-- OGP -->
+  <meta property="og:title" content="Bumper Neon Arena - 爽快ぶつかり合いおはじきバトル">
+  <meta property="og:description" content="引っ張って、弾いて、ぶつけて落とせ！サイバーネオンの世界で繰り広げられる爽快おはじきサバイバル。">
+  <meta property="og:type" content="website">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=M+PLUS+Rounded+1c:wght@400;700;900&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Background Grid & Glowing Aura -->
+  <div class="grid-overlay" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-pink" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-blue" aria-hidden="true"></div>
+
+  <!-- Welcome / Lobby Screen -->
+  <main id="lobby-screen" class="screen active">
+    <div class="container">
+      <header class="game-header">
+        <h1 class="logo-text">BUMPER<span>NEON ARENA</span></h1>
+        <p class="subtitle">狙いを定めて弾き飛ばせ！円形アリーナのサバイバルバトル</p>
+      </header>
+
+      <section class="menu-card glass">
+        <div class="how-to-play">
+          <h3>🎮 遊び方</h3>
+          <ul>
+            <li>自分のボール（<span class="color-player">シアン</span>）をドラッグして引っ張り、狙いを定めます。</li>
+            <li>指やマウスを離すと、逆方向に**超高速でダッシュ**（体当たり）します！</li>
+            <li>敵のボール（<span class="color-enemy">マゼンタ</span>）に体当たりし、アリーナの外（奈落）へ落としましょう。</li>
+            <li>自分がアリーナから落ちるとゲームオーバー。ウェーブをクリアしてハイスコアを目指せ！</li>
+          </ul>
+        </div>
+
+        <div class="stats-overview glass-light">
+          <div class="stat-item">
+            <span class="stat-label">PERSONAL BEST</span>
+            <span id="best-score" class="stat-value">WAVE 1</span>
+          </div>
+        </div>
+
+        <button id="start-game-btn" class="btn-action pulse">
+          アリーナへ入場する
+          <svg class="icon-sword" viewBox="0 0 24 24" width="24" height="24">
+            <path fill="currentColor" d="M19.36 10.04L20.77 8.63C21.56 7.85 21.56 6.58 20.77 5.8L18.2 3.23C17.42 2.45 16.15 2.45 15.37 3.23L13.96 4.64L19.36 10.04M12.54 6.05L3.5 15.09V19.5H7.91L16.95 10.46L12.54 6.05M5.5 17.5H4.5V16.5L12.54 8.46L14.54 10.46L5.5 17.5Z"/>
+          </svg>
+        </button>
+      </section>
+
+      <footer class="lobby-footer">
+        <p>© 2026 Bumper Neon Arena. 音声をONにしてお楽しみください。🔊</p>
+      </footer>
+    </div>
+  </main>
+
+  <!-- Game Play Screen -->
+  <div id="game-screen" class="screen">
+    <!-- Main Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Top Overlay (HUD) -->
+    <div class="game-hud-top">
+      <div class="hud-item glass">
+        <span class="hud-label">WAVE</span>
+        <span id="wave-val" class="hud-value">1</span>
+      </div>
+      <div class="hud-item glass">
+        <span class="hud-label">DEFEATED</span>
+        <span id="defeated-val" class="hud-value">0</span>
+      </div>
+      <div class="hud-item glass">
+        <span class="hud-label">MULTIPLIER</span>
+        <span id="multiplier-val" class="hud-value">1.0x</span>
+      </div>
+      <button id="quit-btn" class="btn-icon glass" aria-label="ロビーに戻る">
+        <svg viewBox="0 0 24 24" width="20" height="20">
+          <path fill="currentColor" d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Power Up Status Bar -->
+    <div id="powerup-status" class="powerup-status glass" style="display: none;">
+      <span class="powerup-icon">⭐</span>
+      <span id="powerup-name" class="powerup-name">SUPER DASH</span>
+      <div class="powerup-progress-bar">
+        <div id="powerup-progress-fill" class="powerup-progress-fill"></div>
+      </div>
+    </div>
+
+    <!-- Screen Messages Floating -->
+    <div id="message-overlay" class="message-overlay-container"></div>
+  </div>
+
+  <!-- Game Over Dialog -->
+  <dialog id="gameover-dialog" class="glass">
+    <div class="dialog-content">
+      <h2 class="dialog-title">ARENA DEFEAT</h2>
+      <p class="dialog-subtitle">あなたはアリーナの奈落へ落下しました</p>
+      
+      <div class="result-score-container">
+        <div class="result-stat-item">
+          <span class="result-stat-label">到達したWAVE</span>
+          <span id="result-wave" class="result-stat-value">1</span>
+        </div>
+        <div class="result-stat-item">
+          <span class="result-stat-label">撃破したエネミー数</span>
+          <span id="result-defeated" class="result-stat-value">0</span>
+        </div>
+      </div>
+
+      <div class="result-message-box glass-light">
+        <p id="result-text-msg">まだまだこれから！次はもっと遠くへ弾き飛ばそう！</p>
+      </div>
+
+      <div class="dialog-actions">
+        <button id="restart-btn" class="btn-primary">リトライ</button>
+        <button id="share-btn" class="btn-secondary">スコアをコピー</button>
+      </div>
+    </div>
+  </dialog>
+  
+  <script src="app.js"></script>
+</body>
+</html>
