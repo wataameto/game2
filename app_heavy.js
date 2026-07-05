@@ -263,7 +263,7 @@ class Bumper {
   
   update(cx, cy, arenaRadius) {
     // 摩擦 (プレイヤーも氷の上のようにツルツルと滑る慣性をつけ、少しやりにくくする)
-    const friction = this.type === 'player' ? 0.975 : 0.985;
+    const friction = this.type === 'player' ? 0.982 : 0.985;
     this.vx *= friction;
     this.vy *= friction;
     
@@ -936,12 +936,12 @@ function gameLoop() {
         targetSpeed *= (dist / 80);
       }
       
-      // イージング係数を 0.08 から 0.045 に下げることで、方向転換やブレーキの反応を遅くし、氷を滑る慣性を再現
+      // イージング係数を 0.045 から 0.035 に下げることで、方向転換やブレーキの反応をさらに遅くし、強力な滑り慣性を再現
       const targetVx = Math.cos(angle) * targetSpeed;
       const targetVy = Math.sin(angle) * targetSpeed;
       
-      p.vx += (targetVx - p.vx) * 0.045;
-      p.vy += (targetVy - p.vy) * 0.045;
+      p.vx += (targetVx - p.vx) * 0.035;
+      p.vy += (targetVy - p.vy) * 0.035;
       
       // 移動中の泡エフェクト
       if (Math.random() < 0.2) {
