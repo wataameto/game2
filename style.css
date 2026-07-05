@@ -1,20 +1,20 @@
-/* Theme Variables - FANCY LIGHT MODE */
+/* Theme Variables - FANCY WARM MODE (No dark, no cold white) */
 :root {
-  --bg-color: #f7f9fc;
-  --text-primary: #3c3a43;
-  --text-secondary: rgba(60, 58, 67, 0.65);
-  --glass-bg: rgba(255, 255, 255, 0.75);
-  --glass-bg-hover: rgba(255, 255, 255, 0.9);
-  --glass-border: rgba(255, 182, 193, 0.4); /* 桜色の境界線 */
-  --glass-shadow: rgba(255, 150, 180, 0.08); /* ピンクの柔らかい影 */
+  --bg-color: #fdf6ec; /* 温かみのあるアイボリー（メープルクッキー色） */
+  --text-primary: #4a3e3d; /* ココアブラウン (黒より優しく、しっかりしたコントラスト) */
+  --text-secondary: rgba(74, 62, 61, 0.72);
+  --glass-bg: rgba(253, 247, 237, 0.85); /* 温かいビスケット色のすりガラス */
+  --glass-bg-hover: rgba(253, 247, 237, 0.95);
+  --glass-border: rgba(244, 162, 97, 0.45); /* 温かいアプリコットオレンジの境界線 */
+  --glass-shadow: rgba(221, 150, 107, 0.12); /* 温かみのある影 */
 
-  /* Cute Bold/Vivid Pop Colors (OKLCH - パステルより濃い色合い) */
-  --neon-cyan: oklch(0.64 0.20 210);      /* 濃いソーダブルー */
-  --neon-magenta: oklch(0.58 0.24 350);    /* 濃いイチゴピンク */
-  --neon-yellow: oklch(0.80 0.18 85);       /* 濃いプリンイエロー */
-  --neon-green: oklch(0.68 0.21 140);      /* 濃いメロングリーン */
-  --neon-red: oklch(0.54 0.22 22);         /* 濃いチェリーレッド */
-  --neon-purple: oklch(0.60 0.19 285);      /* 濃い巨峰パープル */
+  /* Cute Bold/Vivid Warm Pop Colors (OKLCH) */
+  --neon-cyan: oklch(0.60 0.18 200);      /* 濃いソーダブルー */
+  --neon-magenta: oklch(0.56 0.22 350);    /* 濃いストロベリーピンク */
+  --neon-yellow: oklch(0.78 0.17 80);       /* 濃いプリンオレンジ/イエロー */
+  --neon-green: oklch(0.65 0.19 135);      /* 濃いメロングリーン */
+  --neon-red: oklch(0.52 0.21 25);         /* 濃いテラコッタレッド */
+  --neon-purple: oklch(0.58 0.18 280);      /* 濃いぶどうパープル */
   
   --in-oklch: ;
 }
@@ -46,7 +46,7 @@ body {
   -webkit-user-select: none;
 }
 
-/* Background Cyber Grid Pattern - Soft Pastel Pink/Blue dots instead of sharp lines */
+/* Background Cyber Grid Pattern - Soft Warm Peach/Ginger dots instead of sharp lines */
 .grid-overlay {
   position: absolute;
   top: 0;
@@ -54,35 +54,35 @@ body {
   width: 100%;
   height: 100%;
   background-image: 
-    radial-gradient(rgba(255, 182, 193, 0.15) 2px, transparent 2px),
-    radial-gradient(rgba(135, 206, 250, 0.12) 2px, transparent 2px);
+    radial-gradient(rgba(244, 162, 97, 0.16) 2px, transparent 2px),
+    radial-gradient(rgba(231, 111, 81, 0.12) 2px, transparent 2px);
   background-size: 32px 32px;
   background-position: 0 0, 16px 16px;
   z-index: 0;
   pointer-events: none;
 }
 
-/* Background ambient glows - Sweet Dreamy Candy Colors */
+/* Background ambient glows - Sweet Warm Caramel & Peach Colors */
 .bg-glow {
   position: absolute;
   width: 60vw;
   height: 60vw;
   border-radius: 50%;
   filter: blur(140px);
-  opacity: 0.22;
+  opacity: 0.25;
   pointer-events: none;
   z-index: 0;
   animation: glow-drift 30s infinite ease-in-out alternate;
 }
 
 .bg-glow-pink {
-  background: radial-gradient(circle, #ffccd5 0%, rgba(255, 204, 213, 0) 70%);
+  background: radial-gradient(circle, #fbc4ab 0%, rgba(251, 196, 171, 0) 70%); /* 温かいピーチオレンジ */
   top: -10%;
   right: -5%;
 }
 
 .bg-glow-blue {
-  background: radial-gradient(circle, #caf0f8 0%, rgba(202, 240, 248, 0) 70%);
+  background: radial-gradient(circle, #ffddd2 0%, rgba(255, 221, 210, 0) 70%); /* 温かいメープルピンク */
   bottom: -10%;
   left: -5%;
   animation-delay: -15s;

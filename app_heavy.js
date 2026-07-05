@@ -1012,28 +1012,28 @@ function drawArena(ctx) {
   ctx.save();
   
   // 外側の境界線（お菓子のような丸い輪郭）
-  ctx.strokeStyle = '#ffccd5'; // パステルピンク
+  ctx.strokeStyle = '#f4a261'; // 温かいアプリコットオレンジ
   ctx.lineWidth = 10;
   ctx.shadowBlur = 0;
   ctx.beginPath();
   ctx.arc(arena.cx, arena.cy, arena.radius, 0, Math.PI * 2);
   ctx.stroke();
   
-  // 内側の細いシアンの境界線
-  ctx.strokeStyle = '#caf0f8';
+  // 内側の細い境界線
+  ctx.strokeStyle = '#e76f51'; // 温かいテラコッタコーラル
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.arc(arena.cx, arena.cy, arena.radius - 5, 0, Math.PI * 2);
   ctx.stroke();
   
-  // 内側のすりガラス効果 (ライトモード用に白さを強調)
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+  // 内側のすりガラス効果 (白さを排除し、温かいビスケットミルク色に)
+  ctx.fillStyle = 'rgba(253, 248, 235, 0.65)';
   ctx.beginPath();
   ctx.arc(arena.cx, arena.cy, arena.radius, 0, Math.PI * 2);
   ctx.fill();
   
-  // アリーナ内部のグリッド (十字ではなく、可愛い丸い水玉ドットを描く)
-  ctx.fillStyle = 'rgba(255, 182, 193, 0.4)';
+  // アリーナ内部のグリッド (十字ではなく、可愛い温かみのある丸い水玉ドットを描く)
+  ctx.fillStyle = 'rgba(231, 111, 81, 0.35)';
   const step = 40;
   
   const startX = Math.floor((arena.cx - arena.radius) / step) * step;
