@@ -18,11 +18,9 @@ const state = {
   particles: [],
   powerups: [],
   
-  // Controls
-  isDragging: false,
-  dragStart: { x: 0, y: 0 },
-  dragCurrent: { x: 0, y: 0 },
-  maxDragLen: 150,
+  // Pointer Controls (For hold-to-accelerate)
+  isPointerDown: false,
+  pointerPos: { x: 0, y: 0 },
   
   // Arena Configuration
   arena: {
@@ -39,59 +37,17 @@ const state = {
   audioCtx: null
 };
 
-// --- Powerup Config ---
+// --- Powerup Config (Fancy Pastel Colors) ---
 const POWERUP_TYPES = [
-  { type: 'giga', name: 'MEGA SIZE', icon: '🔮', color: '#ffea00' },    // 黄色
-  { type: 'shield', name: 'SHIELD', icon: '🛡️', color: '#00ff66' },   // 緑
-  { type: 'boost', name: 'SUPER DASH', icon: '⚡', color: '#ff007f' }  // マゼンタ
+  { type: 'giga', name: 'デカプリン', icon: '🍮', color: '#ffe53b' },     // レモンイエロー
+  { type: 'shield', name: 'クッキーバリア', icon: '🍪', color: '#80ed99' },  // メロングリーン
+  { type: 'boost', name: 'ソーダスピード', icon: '🍹', color: '#ff70a6' }   // パステルピンク
 ];
 
-// --- Audio Synthesizer ---
+// --- Audio Synthesizer (Fancy Bubble Synthesizers) ---
 function initAudio() {
   if (state.audioCtx) return;
   state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-}
-
-let chargeOsc = null;
-let chargeGain = null;
-
-function startChargeSound() {
-  if (!state.audioCtx) return;
-  const ctx = state.audioCtx;
-  const now = ctx.currentTime;
-  
-  chargeOsc = ctx.createOscillator();
-  chargeGain = ctx.createGain();
-  
-  chargeOsc.type = 'triangle';
-  chargeOsc.frequency.setValueAtTime(150, now);
-  chargeGain.gain.setValueAtTime(0, now);
-  chargeGain.gain.linearRampToValueAtTime(0.2, now + 0.1);
-  
-  chargeOsc.connect(chargeGain);
-  chargeGain.connect(ctx.destination);
-  chargeOsc.start(now);
-}
-
-function updateChargeSound(ratio) {
-  if (!state.audioCtx || !chargeOsc) return;
-  const ctx = state.audioCtx;
-  const now = ctx.currentTime;
-  
-  // 引っ張る強さに合わせて周波数と音量をあげる
-  chargeOsc.frequency.setTargetAtTime(150 + ratio * 350, now, 0.05);
-  chargeGain.gain.setTargetAtTime(0.05 + ratio * 0.2, now, 0.05);
-}
-
-function stopChargeSound() {
-  if (!chargeOsc) return;
-  try {
-    const now = state.audioCtx.currentTime;
-    chargeGain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-    chargeOsc.stop(now + 0.09);
-  } catch(e) {}
-  chargeOsc = null;
-  chargeGain = null;
 }
 
 function playSound(type, param = 1) {
@@ -104,96 +60,93 @@ function playSound(type, param = 1) {
   const now = ctx.currentTime;
   
   switch(type) {
-    case 'hit': { // 衝突金属音 (衝突強さに応じてピッチと音量を変化)
+    case 'hit': { // ぷにっとしたポップな打撃音 (木琴やゴムのポコッ、ポヨーンという音)
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       
-      osc.type = 'sine';
-      // 衝撃の強さ param (0.1 ~ 2.0)
+      osc.type = 'triangle';
       const force = Math.max(0.1, Math.min(2.0, param));
-      const freq = 300 + (2 - force) * 150; // 強いほど低く重厚な金属音
+      const freq = 180 + force * 100; // 衝撃に応じてピッチ変化
       
       osc.frequency.setValueAtTime(freq, now);
-      osc.frequency.exponentialRampToValueAtTime(freq * 0.6, now + 0.15);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.4, now + 0.18);
       
-      gain.gain.setValueAtTime(0.3 * force, now);
-      gain.gain.exponentialRampToValueAtTime(0.005, now + 0.15);
-      
-      // サイン波に少しの三角波を重ねて金属感を出す
-      const subOsc = ctx.createOscillator();
-      subOsc.type = 'triangle';
-      subOsc.frequency.setValueAtTime(freq * 1.5, now);
-      subOsc.connect(gain);
+      gain.gain.setValueAtTime(0.35 * force, now);
+      gain.gain.exponentialRampToValueAtTime(0.005, now + 0.18);
       
       osc.connect(gain);
       gain.connect(ctx.destination);
-      
-      osc.start(now);
-      subOsc.start(now);
-      osc.stop(now + 0.15);
-      subOsc.stop(now + 0.15);
-      break;
-    }
-    case 'dash': { // 発射ダッシュ音 (シュパァン)
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(200, now);
-      osc.frequency.exponentialRampToValueAtTime(1000, now + 0.15);
-      
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(800, now);
-      filter.Q.setValueAtTime(5, now);
-      
-      gain.gain.setValueAtTime(0.2, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-      
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(ctx.destination);
-      
       osc.start(now);
       osc.stop(now + 0.18);
+      
+      // 高音の「ぷちっ」を重ねてアタック感を出す
+      const click = ctx.createOscillator();
+      const clickGain = ctx.createGain();
+      click.type = 'sine';
+      click.frequency.setValueAtTime(freq * 4.0, now);
+      clickGain.gain.setValueAtTime(0.08, now);
+      clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+      click.connect(clickGain);
+      clickGain.connect(ctx.destination);
+      click.start(now);
+      click.stop(now + 0.04);
       break;
     }
-    case 'fall': { // 奈落へ落下 (ひゅぅぅん...)
+    case 'dash': { // ピュン！というおもちゃ風の加速音
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(400, now);
-      osc.frequency.exponentialRampToValueAtTime(80, now + 0.8);
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.exponentialRampToValueAtTime(600, now + 0.15);
       
-      gain.gain.setValueAtTime(0.25, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
       
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.8);
+      osc.stop(now + 0.15);
       break;
     }
-    case 'powerup': { // アイテム獲得 (ピロリ〜ン！)
-      const notes = [329.63, 392.00, 523.25, 659.25]; // E, G, C, E
+    case 'fall': { // コロボックルのような可愛い階段下降音 (ピロリロ...)
+      const notes = [440, 392, 349.23, 293.66, 261.63];
       notes.forEach((freq, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, now + idx * 0.06);
         
-        gain.gain.setValueAtTime(0, now);
-        gain.gain.linearRampToValueAtTime(0.12, now + idx * 0.06 + 0.01);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.2);
+        gain.gain.setValueAtTime(0.08, now + idx * 0.06);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.12);
         
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(now + idx * 0.06);
-        osc.stop(now + idx * 0.06 + 0.2);
+        osc.stop(now + idx * 0.06 + 0.12);
       });
       break;
     }
-    case 'waveclear': { // ウェーブクリア (ファンファーレ)
-      const notes = [523.25, 587.33, 659.25, 783.99, 1046.50]; // C, D, E, G, C
+    case 'powerup': { // 魔法のハープ (ティロリリ〜ン！)
+      const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99]; // C4, E4, G4, C5, E5, G5
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.05);
+        
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(0.1, now + idx * 0.05 + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.25);
+        
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.05);
+        osc.stop(now + idx * 0.05 + 0.25);
+      });
+      break;
+    }
+    case 'waveclear': { // ポジティブなファンファーレ (パパパパーン！)
+      const notes = [523.25, 659.25, 783.99, 1046.50];
       notes.forEach((freq, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -201,7 +154,7 @@ function playSound(type, param = 1) {
         osc.frequency.setValueAtTime(freq, now + idx * 0.08);
         
         gain.gain.setValueAtTime(0, now);
-        gain.gain.linearRampToValueAtTime(0.15, now + idx * 0.08 + 0.01);
+        gain.gain.linearRampToValueAtTime(0.12, now + idx * 0.08 + 0.01);
         gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.35);
         
         osc.connect(gain);
@@ -211,50 +164,51 @@ function playSound(type, param = 1) {
       });
       break;
     }
-    case 'gameover': { // ゲームオーバー (暗い減衰音)
-      const notes = [196.00, 185.00, 174.61]; // G3, F#3, F3
+    case 'gameover': { // どんまい効果音
+      const notes = [329.63, 293.66, 220.00]; // E, D, A
       notes.forEach((freq, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = 'sawtooth';
+        osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, now + idx * 0.15);
         
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(300, now);
+        gain.gain.setValueAtTime(0.15, now + idx * 0.15);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.15 + 0.5);
         
-        gain.gain.setValueAtTime(0.2, now + idx * 0.15);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.15 + 0.6);
-        
-        osc.connect(filter);
-        filter.connect(gain);
+        osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(now + idx * 0.15);
-        osc.stop(now + idx * 0.15 + 0.6);
+        osc.stop(now + idx * 0.15 + 0.5);
       });
       break;
     }
   }
 }
 
-// --- Particle System ---
-class SparkParticle {
+// --- Jelly Bubble Particle System ---
+class JellyParticle {
   constructor(x, y, color, size, vx, vy, decay = 0.02) {
     this.x = x;
     this.y = y;
     this.color = color;
-    this.size = size || Math.random() * 5 + 2;
-    this.vx = vx || (Math.random() * 10 - 5);
-    this.vy = vy || (Math.random() * 10 - 5);
+    this.size = size || Math.random() * 8 + 3;
+    this.vx = vx || (Math.random() * 6 - 3);
+    this.vy = vy || (Math.random() * 6 - 3);
     this.alpha = 1;
     this.decay = decay;
+    
+    // ぷにぷにした揺れ用パラメータ
+    this.wobble = Math.random() * Math.PI * 2;
+    this.wobbleSpeed = Math.random() * 0.15 + 0.05;
   }
   
   update() {
     this.x += this.vx;
     this.y += this.vy;
-    this.vx *= 0.96; // 摩擦
-    this.vy *= 0.96;
+    this.vx *= 0.95;
+    this.vy *= 0.95;
+    
+    this.wobble += this.wobbleSpeed;
     this.alpha -= this.decay;
     return this.alpha > 0;
   }
@@ -263,16 +217,25 @@ class SparkParticle {
     ctx.save();
     ctx.globalAlpha = this.alpha;
     ctx.fillStyle = this.color;
-    ctx.shadowBlur = 12;
-    ctx.shadowColor = this.color;
+    
     ctx.beginPath();
-    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    // ぷにぷに動く楕円バブル
+    const rx = this.size + Math.sin(this.wobble) * 1.5;
+    const ry = this.size + Math.cos(this.wobble) * 1.5;
+    ctx.ellipse(this.x, this.y, rx, ry, this.wobble * 0.1, 0, Math.PI * 2);
     ctx.fill();
+    
+    // バブルの可愛い丸いハイライト
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.beginPath();
+    ctx.arc(this.x - rx * 0.3, this.y - ry * 0.3, rx * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+    
     ctx.restore();
   }
 }
 
-// --- Entity: Bumper (Player / Enemy Base) ---
+// --- Entity: Bumper (PuniPuni Jelly Ball) ---
 class Bumper {
   constructor(x, y, radius, color, mass, type = 'enemy') {
     this.x = x;
@@ -289,16 +252,14 @@ class Bumper {
     this.isFalling = false;
     this.scale = 1.0;
     
-    // AI or dash states
+    // AI / wobble parameters
     this.lastDashTime = 0;
-    this.dashCooldown = Math.random() * 2000 + 1500; // AIダッシュ間隔
-    
-    // Trail particles cooldown
-    this.trailTimer = 0;
+    this.dashCooldown = Math.random() * 2000 + 1500;
+    this.wobblePhase = Math.random() * Math.PI * 2;
   }
   
   update(cx, cy, arenaRadius) {
-    // 摩擦 (適度に滑るように調整、プレイヤーは少し重く0.95、敵は0.985)
+    // 摩擦 (プレイヤーは「おすもうさん」のように重く、敵はスイスイ滑る)
     const friction = this.type === 'player' ? 0.95 : 0.985;
     this.vx *= friction;
     this.vy *= friction;
@@ -311,8 +272,8 @@ class Bumper {
     if (this.isFalling) {
       // 奈落へ落ちる物理 (アリーナの外側へ滑り落ちながら縮小)
       const angle = Math.atan2(this.y - cy, this.x - cx);
-      this.vx += Math.cos(angle) * 0.4;
-      this.vy += Math.sin(angle) * 0.4;
+      this.vx += Math.cos(angle) * 0.3;
+      this.vy += Math.sin(angle) * 0.3;
       this.scale -= 0.035;
       return this.scale > 0.05;
     } else {
@@ -321,81 +282,60 @@ class Bumper {
         this.isFalling = true;
         playSound('fall');
         
-        // プレイヤーの場合はコンボマルチプライヤー解除、敵の場合はスコア加算などの処理はゲーム管理側で行う
         if (this.type !== 'player') {
           handleEnemyFell(this);
         }
       }
     }
     
-    // ダッシュ中（高速移動中）のパーティクル軌跡
+    // 移動中に可愛い泡の軌跡を残す
     const speed = Math.hypot(this.vx, this.vy);
-    if (speed > 5.5 && !this.isFalling) {
-      this.trailTimer++;
-      if (this.trailTimer % 2 === 0) {
-        state.particles.push(new SparkParticle(
-          this.x - (this.vx / speed) * this.radius,
-          this.y - (this.vy / speed) * this.radius,
-          this.color,
-          this.radius * 0.35,
-          -this.vx * 0.15 + (Math.random() * 2 - 1),
-          -this.vy * 0.15 + (Math.random() * 2 - 1),
-          0.04
-        ));
-      }
+    if (speed > 1.8 && !this.isFalling && Math.random() < 0.15) {
+      state.particles.push(new JellyParticle(
+        this.x - (this.vx / speed) * this.radius,
+        this.y - (this.vy / speed) * this.radius,
+        'rgba(255, 255, 255, 0.4)',
+        this.radius * 0.25,
+        -this.vx * 0.15 + (Math.random() * 1 - 0.5),
+        -this.vy * 0.15 + (Math.random() * 1 - 0.5),
+        0.04
+      ));
     }
     
     // 敵のAIロジック
     if (this.type !== 'player' && !this.isFalling) {
-      this.updateAI(cx, cy, speed);
+      this.updateAI(cx, cy);
     }
     
     return true;
   }
   
-  updateAI(cx, cy, currentSpeed) {
+  updateAI(cx, cy) {
     const now = performance.now();
     if (now - this.lastDashTime > this.dashCooldown) {
       this.lastDashTime = now;
-      this.dashCooldown = Math.random() * 2500 + 1000; // 次の間隔
+      this.dashCooldown = Math.random() * 2500 + 1000;
       
-      // 目標の決定: プレイヤーを追うか、アリーナ中央に戻るか
       let targetX = cx;
       let targetY = cy;
       
       const distToPlayer = Math.hypot(state.player.x - this.x, state.player.y - this.y);
       const isPlayerSafe = !state.player.isFalling;
       
-      // 80%の確率でプレイヤーを狙う（アリーナ外にいない場合）
-      if (isPlayerSafe && Math.random() < 0.8 && distToPlayer < 450) {
+      if (isPlayerSafe && Math.random() < 0.75 && distToPlayer < 450) {
         targetX = state.player.x;
         targetY = state.player.y;
       }
       
-      // 狙撃ベクトル
       const angle = Math.atan2(targetY - this.y, targetX - this.x);
       
-      // 敵タイプごとのダッシュ力
-      let power = 4.5;
-      if (this.type === 'speedy') power = 8.5;
-      if (this.type === 'heavy') power = 3.5;
-      if (this.type === 'boss') power = 2.0;
+      let power = 3.5;
+      if (this.type === 'speedy') power = 6.0;
+      if (this.type === 'heavy') power = 2.5;
+      if (this.type === 'boss') power = 1.8;
       
-      // ダッシュ実行
       this.vx += Math.cos(angle) * power;
       this.vy += Math.sin(angle) * power;
-      
-      // ダッシュの光花パーティクル
-      for (let i = 0; i < 6; i++) {
-        state.particles.push(new SparkParticle(
-          this.x, this.y,
-          this.color,
-          2.5,
-          Math.cos(angle + (Math.random() * 0.6 - 0.3)) * -3,
-          Math.sin(angle + (Math.random() * 0.6 - 0.3)) * -3,
-          0.05
-        ));
-      }
     }
   }
   
@@ -404,75 +344,72 @@ class Bumper {
     ctx.translate(this.x, this.y);
     ctx.scale(this.scale, this.scale);
     
-    // ネオングロー効果
-    ctx.shadowBlur = 18;
+    // 移動速度に合わせて「ぷにっ」と変形するアニメーション
+    const speed = Math.hypot(this.vx, this.vy);
+    const angle = speed > 0.15 ? Math.atan2(this.vy, this.vx) : 0;
+    
+    // ぷにぷに変形の強さ (最高速度近辺で最大25%伸ばす)
+    const stretch = 1.0 + Math.min(0.25, speed * 0.025);
+    
+    if (speed > 0.15) {
+      ctx.rotate(angle);
+      ctx.scale(stretch, 1.0 / stretch); // 体積を保ちつつ進行方向に引き伸ばす
+    }
+    
+    // パステル調のグロー効果
+    ctx.shadowBlur = 15;
     ctx.shadowColor = this.color;
     
-    // 球体グラデーション
+    // ぷるぷるゼリー球体のグラデーション
     const grad = ctx.createRadialGradient(
-      -this.radius * 0.3, -this.radius * 0.3, this.radius * 0.1,
+      -this.radius * 0.35, -this.radius * 0.35, this.radius * 0.1,
       0, 0, this.radius
     );
     
-    // パワーアップ状態に応じた色
-    let coreColor = 'rgba(255, 255, 255, 0.9)';
     let strokeColor = this.color;
-    
-    if (this.type === 'player') {
-      if (state.activePowerup) {
-        if (state.activePowerup.type === 'shield') {
-          strokeColor = '#00ff66'; // 緑シールド
-          // シールド外枠をさらに描画
-          ctx.strokeStyle = strokeColor;
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.arc(0, 0, this.radius + 6, 0, Math.PI * 2);
-          ctx.stroke();
-        } else if (state.activePowerup.type === 'boost') {
-          strokeColor = '#ff007f'; // マゼンタダッシュ
-        }
-      }
-      
-      // チャージ表示はクリック連打式になったため削除
-      
-      // プレイヤーがダッシュ（急加速中）の時は白熱
-      const speed = Math.hypot(this.vx, this.vy);
-      if (speed > 8.0) {
-        coreColor = '#ffffff';
-        ctx.shadowBlur = 30;
+    if (this.type === 'player' && state.activePowerup) {
+      if (state.activePowerup.type === 'shield') {
+        strokeColor = '#80ed99'; // メロングリーン
+        // シールド外枠をポップに二重描画
+        ctx.strokeStyle = 'rgba(128, 237, 153, 0.4)';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius + 8, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (state.activePowerup.type === 'boost') {
+        strokeColor = '#ff70a6'; // パステルピンク
       }
     }
     
-    grad.addColorStop(0, coreColor);
-    grad.addColorStop(0.3, strokeColor);
-    grad.addColorStop(1, 'rgba(0, 0, 0, 0.95)');
+    grad.addColorStop(0, '#ffffff'); // 中央は光るハイライト
+    grad.addColorStop(0.35, strokeColor);
+    grad.addColorStop(1, 'rgba(30, 20, 40, 0.12)'); // 外側は透けた影
     
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
     ctx.fill();
     
-    // 輪郭線
+    // 柔らかい輪郭線
     ctx.strokeStyle = strokeColor;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 3;
     ctx.stroke();
     
-    // 内側のガラスハイライト
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
-    ctx.lineWidth = 1.5;
+    // ゼリー特有の丸くて可愛い反射ハイライト (Fredoka風ポップスタイル)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
     ctx.beginPath();
-    ctx.arc(0, 0, this.radius - 3, -Math.PI * 0.7, -Math.PI * 0.3);
-    ctx.stroke();
+    ctx.arc(-this.radius * 0.35, -this.radius * 0.35, this.radius * 0.28, 0, Math.PI * 2);
+    ctx.fill();
     
-    // テキスト/アイコンの描画（ボスの顔、スピードなどのシンボル）
+    // アイコンや目印
     if (this.type === 'boss') {
       ctx.fillStyle = '#fff';
-      ctx.font = 'bold 24px Orbitron';
+      ctx.font = 'bold 24px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('😈', 0, 0);
+      ctx.fillText('🍪', 0, 0);
     } else if (this.type === 'heavy') {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
       ctx.font = 'bold 12px Orbitron';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -503,27 +440,24 @@ class Bumper {
       b2.x += nx * overlap * (b1.mass / totalMass);
       b2.y += ny * overlap * (b1.mass / totalMass);
       
-      // 衝突物理ベクトル計算
       const kx = b1.vx - b2.vx;
       const ky = b1.vy - b2.vy;
       const vn = kx * nx + ky * ny;
       
       if (vn > 0) {
-        // パワーアップ状態のノックバック倍率
         let b1KnockbackMult = 1.0;
         let b2KnockbackMult = 1.0;
         
         if (b1.type === 'player' && state.activePowerup) {
-          if (state.activePowerup.type === 'boost') b2KnockbackMult = 2.2; // 相手を弾き飛ばす力2.2倍
-          if (state.activePowerup.type === 'shield') b1KnockbackMult = 0.15; // 自分が弾かれるのを85%削減
+          if (state.activePowerup.type === 'boost') b2KnockbackMult = 2.0;
+          if (state.activePowerup.type === 'shield') b1KnockbackMult = 0.10;
         }
         if (b2.type === 'player' && state.activePowerup) {
-          if (state.activePowerup.type === 'boost') b1KnockbackMult = 2.2;
-          if (state.activePowerup.type === 'shield') b2KnockbackMult = 0.15;
+          if (state.activePowerup.type === 'boost') b1KnockbackMult = 2.0;
+          if (state.activePowerup.type === 'shield') b2KnockbackMult = 0.10;
         }
         
-        // 弾性反発力
-        const restitution = 0.85;
+        const restitution = 0.88; // ぷにっと強く弾み返す
         const impulse = (1 + restitution) * vn / totalMass;
         
         b1.vx -= impulse * b2.mass * nx * b1KnockbackMult;
@@ -531,27 +465,25 @@ class Bumper {
         b2.vx += impulse * b1.mass * nx * b2KnockbackMult;
         b2.vy += impulse * b1.mass * ny * b2KnockbackMult;
         
-        // 衝突エフェクトの強さ
-        const impactForce = Math.min(2.5, vn * 0.15);
+        const impactForce = Math.min(2.0, vn * 0.15);
         playSound('hit', impactForce);
         
-        // 火花パーティクル
+        // ぷるぷる泡パーティクルの生成
         const hitX = b1.x + nx * b1.radius;
         const hitY = b1.y + ny * b1.radius;
-        
-        const sparkCount = Math.floor(5 + impactForce * 8);
+        const sparkCount = Math.floor(4 + impactForce * 6);
         const combinedColor = b1.type === 'player' ? b1.color : b2.color;
         
         for (let i = 0; i < sparkCount; i++) {
           const angle = Math.random() * Math.PI * 2;
-          const force = Math.random() * 6 * impactForce;
-          state.particles.push(new SparkParticle(
+          const force = Math.random() * 4 * impactForce;
+          state.particles.push(new JellyParticle(
             hitX, hitY,
             combinedColor,
-            Math.random() * 3.5 + 1.5,
+            Math.random() * 5 + 3,
             Math.cos(angle) * force,
             Math.sin(angle) * force,
-            0.02 + Math.random() * 0.02
+            0.025 + Math.random() * 0.015
           ));
         }
       }
@@ -559,7 +491,7 @@ class Bumper {
   }
 }
 
-// --- Entity: PowerUp Item ---
+// --- Entity: PowerUp Item (Cute Rotating Star) ---
 class PowerUpItem {
   constructor(x, y, config) {
     this.x = x;
@@ -569,40 +501,34 @@ class PowerUpItem {
     this.icon = config.icon;
     this.color = config.color;
     
-    this.radius = 18;
+    this.radius = 20;
     this.scale = 0;
     this.pulse = 0;
     this.isDead = false;
   }
   
   update(player) {
-    // スケールアニメーション
     if (this.scale < 1.0) this.scale += 0.05;
+    this.pulse += 0.05;
     
-    this.pulse += 0.07;
-    
-    // プレイヤーとの衝突判定
     const dist = Math.hypot(player.x - this.x, player.y - this.y);
     if (dist < player.radius + this.radius && !player.isFalling) {
       applyPowerUp(this.type);
       playSound('powerup');
       
-      // 獲得時のパーティクル
       for (let i = 0; i < 15; i++) {
         const angle = (i / 15) * Math.PI * 2;
-        state.particles.push(new SparkParticle(
+        state.particles.push(new JellyParticle(
           this.x, this.y,
           this.color,
-          3,
-          Math.cos(angle) * 5,
-          Math.sin(angle) * 5,
+          4,
+          Math.cos(angle) * 4,
+          Math.sin(angle) * 4,
           0.03
         ));
       }
       
-      // HUDメッセージ表示
-      showFloatMessage(`${this.name} ACTIVE!`, this.color);
-      
+      showFloatMessage(`パワーアップ：${this.name}!`, this.color);
       this.isDead = true;
     }
   }
@@ -611,29 +537,36 @@ class PowerUpItem {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.scale(this.scale, this.scale);
+    ctx.rotate(this.pulse * 0.5);
     
-    // ネオングロー
-    ctx.shadowBlur = 15 + Math.sin(this.pulse) * 5;
+    ctx.shadowBlur = 15 + Math.sin(this.pulse) * 3;
     ctx.shadowColor = this.color;
     
-    // リング描画
-    ctx.strokeStyle = this.color;
-    ctx.lineWidth = 2.5;
+    // ファンシーな星型・あるいは花びら型
+    ctx.fillStyle = this.color;
     ctx.beginPath();
-    ctx.arc(0, 0, this.radius + Math.sin(this.pulse) * 2, 0, Math.PI * 2);
-    ctx.stroke();
-    
-    // コアの光
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-    ctx.beginPath();
-    ctx.arc(0, 0, this.radius * 0.6, 0, Math.PI * 2);
+    for (let i = 0; i < 5; i++) {
+      const angle = (i * Math.PI * 2) / 5;
+      const rx = (this.radius + Math.sin(this.pulse * 2.5) * 2.0) * Math.cos(angle);
+      const ry = (this.radius + Math.sin(this.pulse * 2.5) * 2.0) * Math.sin(angle);
+      if (i === 0) ctx.moveTo(rx, ry);
+      else ctx.lineTo(rx, ry);
+      
+      const innerAngle = angle + Math.PI / 5;
+      const irx = (this.radius * 0.5) * Math.cos(innerAngle);
+      const iry = (this.radius * 0.5) * Math.sin(innerAngle);
+      ctx.lineTo(irx, iry);
+    }
+    ctx.closePath();
     ctx.fill();
     
-    // アイコンのテキスト
-    ctx.fillStyle = '#000';
-    ctx.font = '10px sans-serif';
+    // アイコンフォント
+    ctx.fillStyle = '#111';
+    ctx.font = '11px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    // 逆回転させてアイコンをまっすぐ見せる
+    ctx.rotate(-this.pulse * 0.5);
     ctx.fillText(this.icon, 0, 0);
     
     ctx.restore();
@@ -650,7 +583,6 @@ function initGame() {
   window.addEventListener('resize', resizeCanvas);
   setupControls();
   
-  // ハイスコア読み込み
   const saved = localStorage.getItem('bumper_neon_highscore');
   if (saved) {
     state.highScore = parseInt(saved, 10);
@@ -665,9 +597,8 @@ function resizeCanvas() {
     
     state.arena.cx = state.canvas.width / 2;
     state.arena.cy = state.canvas.height / 2;
-    state.arena.radius = Math.min(state.canvas.width, state.canvas.height) * 0.40;
+    state.arena.radius = Math.min(state.canvas.width, state.canvas.height) * 0.38;
     
-    // 最小サイズ保障
     if (state.arena.radius < 180) state.arena.radius = 180;
   }
 }
@@ -681,31 +612,27 @@ function startGame() {
   state.particles = [];
   state.powerups = [];
   state.activePowerup = null;
+  state.isPointerDown = false;
   
-  // プレイヤー生成 (アリーナの中央)
+  // プレイヤー生成 (アリーナの中央、巨大な鉄球ゼリー)
   state.player = new Bumper(
     state.arena.cx,
     state.arena.cy,
-    35, // 半径 (巨大鉄球サイズにアップ)
-    '#00f0ff', // シアン
-    1500, // 質量 (圧倒的重さ、敵にぶつかられてもビクともしない)
+    35, // 半径 (巨大サイズ)
+    '#00b4d8', // ソーダブルー
+    1500, // 質量 (圧倒的重さ)
     'player'
   );
   
-  // UIの更新
   updateHUD();
   document.getElementById('powerup-status').style.display = 'none';
-  
-  // 画面切り替え
   document.getElementById('lobby-screen').classList.remove('active');
   document.getElementById('game-screen').classList.add('active');
   
   state.gameState = 'playing';
   
-  // ウェーブの開始
   startWave();
   
-  // ゲームループ
   if (state.animationId) cancelAnimationFrame(state.animationId);
   state.animationId = requestAnimationFrame(gameLoop);
 }
@@ -714,19 +641,16 @@ function startWave() {
   state.enemies = [];
   state.powerups = [];
   
-  // ウェーブ数に応じた敵の配置
-  const count = Math.min(3 + state.wave * 2, 18);
+  const count = Math.min(3 + state.wave * 2, 16);
   const types = ['enemy'];
   
   if (state.wave >= 2) types.push('speedy');
   if (state.wave >= 3) types.push('heavy');
   
-  // ボスウェーブ（5の倍数のウェーブ）
   const isBossWave = state.wave % 5 === 0;
   
   if (isBossWave) {
-    // ボス1体 + 雑魚数体
-    const bossRadius = 45;
+    const bossRadius = 50;
     const spawnAngle = Math.random() * Math.PI * 2;
     const bossX = state.arena.cx + Math.cos(spawnAngle) * (state.arena.radius * 0.5);
     const bossY = state.arena.cy + Math.sin(spawnAngle) * (state.arena.radius * 0.5);
@@ -734,24 +658,22 @@ function startWave() {
     state.enemies.push(new Bumper(
       bossX, bossY,
       bossRadius,
-      '#ff0033', // 赤色
-      180, // 圧倒的な質量
+      '#7209b7', // 巨峰パープル
+      1600,
       'boss'
     ));
     
-    // 雑魚を少し減らして出現
     const minions = Math.floor(count * 0.5);
     for (let i = 0; i < minions; i++) {
       spawnEnemyRandomly();
     }
     
-    showFloatMessage(`BOSS WAVE ${state.wave}!`, '#ff0033');
+    showFloatMessage(`デカボスあらわる！ WAVE ${state.wave}`, '#7209b7');
   } else {
-    // 通常ウェーブ
     for (let i = 0; i < count; i++) {
       spawnEnemyRandomly(types);
     }
-    showFloatMessage(`WAVE ${state.wave}`, '#00f0ff');
+    showFloatMessage(`WAVE ${state.wave}`, '#00b4d8');
   }
 }
 
@@ -762,7 +684,6 @@ function spawnEnemyRandomly(types = ['enemy']) {
   const x = state.arena.cx + Math.cos(spawnAngle) * dist;
   const y = state.arena.cy + Math.sin(spawnAngle) * dist;
   
-  // プレイヤーから最低限離す
   const distToPlayer = Math.hypot(x - state.player.x, y - state.player.y);
   if (distToPlayer < 100) {
     spawnEnemyRandomly(types);
@@ -772,52 +693,47 @@ function spawnEnemyRandomly(types = ['enemy']) {
   const selectedType = types[Math.floor(Math.random() * types.length)];
   
   let radius = 20;
-  let color = '#ff007f'; // マゼンタ
+  let color = '#ff4d6d'; // イチゴピンク (Normal)
   let mass = 20;
   
   if (selectedType === 'speedy') {
-    radius = 15;
-    color = '#00ff66'; // ネオングリーン
+    radius = 16;
+    color = '#80ed99'; // メロングリーン
     mass = 12;
   } else if (selectedType === 'heavy') {
     radius = 28;
-    color = '#ffea00'; // ネオンイエロー
+    color = '#ffe53b'; // レモンイエロー
     mass = 75;
   }
   
   state.enemies.push(new Bumper(x, y, radius, color, mass, selectedType));
 }
 
-// 敵が奈落に落ちたときの処理
 function handleEnemyFell(enemy) {
   state.defeated++;
   
-  // マルチプライヤー (素早く落とすと上昇)
   const now = performance.now();
   if (now - state.lastDefeatTime < 2000) {
     state.multiplier = Math.min(5.0, state.multiplier + 0.5);
-    showFloatMessage(`Combo x${state.multiplier.toFixed(1)}!`, '#ffea00');
+    showFloatMessage(`れんぞく！ x${state.multiplier.toFixed(1)}`, '#ffe53b');
   } else {
     state.multiplier = 1.0;
   }
   state.lastDefeatTime = now;
   
-  // 撃破時に確率でパワーアップアイテムを落とす (15%の確率)
-  if (Math.random() < 0.15 && state.powerups.length < 2) {
+  if (Math.random() < 0.20 && state.powerups.length < 2) {
     const itemConfig = POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)];
     state.powerups.push(new PowerUpItem(enemy.x, enemy.y, itemConfig));
   }
   
   updateHUD();
   
-  // 全て撃破したか確認
   const activeEnemies = state.enemies.filter(e => !e.isFalling);
   if (activeEnemies.length === 0) {
     playSound('waveclear');
     state.wave++;
-    showFloatMessage("WAVE CLEAR!", '#00ff66');
+    showFloatMessage("ウェーブクリア！", '#80ed99');
     
-    // ちょっとディレイして次のウェーブを開始
     setTimeout(() => {
       if (state.gameState === 'playing') {
         startWave();
@@ -827,25 +743,22 @@ function handleEnemyFell(enemy) {
   }
 }
 
-// パワーアップ効果の適用
 function applyPowerUp(type) {
-  const duration = 7000; // 7秒
+  const duration = 7000;
   state.activePowerup = {
     type: type,
     endTime: performance.now() + duration,
     duration: duration
   };
   
-  // プレイヤーの物理ステータスを即時変化
   state.player.radius = state.player.baseRadius;
   state.player.mass = state.player.baseMass;
   
   if (type === 'giga') {
-    state.player.radius = state.player.baseRadius * 1.6;
-    state.player.mass = state.player.baseMass * 4.5;
+    state.player.radius = state.player.baseRadius * 1.5;
+    state.player.mass = state.player.baseMass * 4.0;
   }
   
-  // UIの表示
   const panel = document.getElementById('powerup-status');
   const nameEl = document.getElementById('powerup-name');
   const config = POWERUP_TYPES.find(p => p.type === type);
@@ -854,7 +767,6 @@ function applyPowerUp(type) {
   nameEl.style.color = config.color;
   panel.querySelector('.powerup-icon').textContent = config.icon;
   panel.querySelector('.powerup-progress-fill').style.backgroundColor = config.color;
-  panel.querySelector('.powerup-progress-fill').style.boxShadow = `0 0 10px ${config.color}`;
   
   panel.style.display = 'flex';
 }
@@ -866,14 +778,12 @@ function updatePowerUpTimer() {
   const timeLeft = state.activePowerup.endTime - now;
   
   if (timeLeft <= 0) {
-    // 効果終了
     state.activePowerup = null;
     state.player.radius = state.player.baseRadius;
     state.player.mass = state.player.baseMass;
     document.getElementById('powerup-status').style.display = 'none';
-    showFloatMessage("POWER DOWN", '#ff0033');
+    showFloatMessage("パワーおわり", '#ff70a6');
   } else {
-    // ゲージの割合更新
     const ratio = Math.max(0, timeLeft / state.activePowerup.duration);
     document.getElementById('powerup-progress-fill').style.width = `${ratio * 100}%`;
   }
@@ -884,30 +794,24 @@ function gameOver() {
   state.gameState = 'gameover';
   playSound('gameover');
   
-  // ハイスコア更新
   if (state.wave > state.highScore) {
     state.highScore = state.wave;
     localStorage.setItem('bumper_neon_highscore', state.wave);
     document.getElementById('best-score').textContent = `WAVE ${state.highScore}`;
   }
   
-  // リザルト表示
   document.getElementById('result-wave').textContent = state.wave;
   document.getElementById('result-defeated').textContent = state.defeated;
   
-  // メッセージ
   const msgBox = document.getElementById('result-text-msg');
   if (state.wave === 1) {
-    msgBox.textContent = 'まずはアリーナの感覚を掴みましょう！引っ張って弾くだけ！💪';
+    msgBox.textContent = 'ながおしして、ゆっくり狙ってみよう！🍮';
   } else if (state.wave < 5) {
-    msgBox.textContent = 'ナイスファイト！敵をうまくアリーナの縁へ追いつめるのがコツです！🚀';
-  } else if (state.wave < 10) {
-    msgBox.textContent = '素晴らしい技術です！アイテム（MEGA SIZEなど）を活用して有利に進めましょう！🔥';
+    msgBox.textContent = 'すごいです！てきをどんどん押し出しちゃおう！🌟';
   } else {
-    msgBox.textContent = 'レジェンド級の腕前！ネオンアリーナの真の覇者です！👑';
+    msgBox.textContent = 'てんさいゼリーマスター！アリーナのキングです！👑';
   }
   
-  // ダイアログ表示
   const dialog = document.getElementById('gameover-dialog');
   dialog.showModal();
 }
@@ -932,37 +836,68 @@ function gameLoop() {
   
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   
-  // パワーアップ状態の管理
   updatePowerUpTimer();
   
   // 1. アリーナ（リング）の描画
   drawArena(ctx);
   
-  // 2. エンティティの更新と衝突解決 (オブジェクト同士)
-  const activeEnemies = state.enemies.filter(e => !e.isFalling);
+  // 2. プレイヤーの持続加速 (長押しホールド処理)
+  if (state.isPointerDown && state.player && !state.player.isFalling) {
+    const angle = Math.atan2(state.pointerPos.y - state.player.y, state.pointerPos.x - state.player.x);
+    
+    // 加速度 (毎フレーム少しずつ加算することで「徐々に加速」を実現)
+    let accel = 0.16;
+    if (state.activePowerup && state.activePowerup.type === 'boost') {
+      accel *= 1.6;
+    }
+    
+    state.player.vx += Math.cos(angle) * accel;
+    state.player.vy += Math.sin(angle) * accel;
+    
+    // スピード上限 (重いため最高速もマイルドにして制御しやすくする)
+    const speed = Math.hypot(state.player.vx, state.player.vy);
+    const maxSpeed = state.activePowerup && state.activePowerup.type === 'boost' ? 12.0 : 7.5;
+    if (speed > maxSpeed) {
+      state.player.vx = (state.player.vx / speed) * maxSpeed;
+      state.player.vy = (state.player.vy / speed) * maxSpeed;
+    }
+    
+    // 加速中の可愛い泡エフェクト
+    if (Math.random() < 0.22) {
+      state.particles.push(new JellyParticle(
+        state.player.x - Math.cos(angle) * state.player.radius,
+        state.player.y - Math.sin(angle) * state.player.radius,
+        'rgba(255, 255, 255, 0.45)',
+        state.player.radius * 0.2,
+        -state.player.vx * 0.15 + (Math.random() * 2 - 1),
+        -state.player.vy * 0.15 + (Math.random() * 2 - 1),
+        0.05
+      ));
+    }
+  }
   
-  // 敵同士の衝突
+  // 3. 衝突解決
+  const activeEnemies = state.enemies.filter(e => !e.isFalling);
   for (let i = 0; i < activeEnemies.length; i++) {
     for (let j = i + 1; j < activeEnemies.length; j++) {
       Bumper.resolveCollision(activeEnemies[i], activeEnemies[j]);
     }
   }
   
-  // プレイヤーと敵の衝突
   if (!state.player.isFalling) {
     activeEnemies.forEach(enemy => {
       Bumper.resolveCollision(state.player, enemy);
     });
   }
   
-  // 3. パワーアップアイテムの更新・描画
+  // 4. パワーアップアイテム更新
   state.powerups = state.powerups.filter(item => {
     item.update(state.player);
     if (!item.isDead) item.draw(ctx);
     return !item.isDead;
   });
   
-  // 4. プレイヤーの更新・描画
+  // 5. プレイヤー更新
   const playerAlive = state.player.update(state.arena.cx, state.arena.cy, state.arena.radius);
   state.player.draw(ctx);
   if (!playerAlive && state.gameState === 'playing') {
@@ -970,21 +905,19 @@ function gameLoop() {
     return;
   }
   
-  // 5. 敵の更新・描画
+  // 6. 敵更新
   state.enemies = state.enemies.filter(enemy => {
     const alive = enemy.update(state.arena.cx, state.arena.cy, state.arena.radius);
     if (alive) enemy.draw(ctx);
     return alive;
   });
   
-  // 6. パーティクルの更新・描画
+  // 7. パーティクル更新
   state.particles = state.particles.filter(p => {
     const alive = p.update();
     if (alive) p.draw(ctx);
     return alive;
   });
-  
-  // 7. スリングショット操作時の引っ張りプレビューはクリック式になったため削除
   
   state.animationId = requestAnimationFrame(gameLoop);
 }
@@ -996,20 +929,20 @@ function drawArena(ctx) {
   
   ctx.save();
   
-  // 外側の境界線（光るリング）
+  // 外側の境界線（パステルな光るリング）
   arena.glowAngle += 0.005;
   const gradient = ctx.createLinearGradient(
     arena.cx - arena.radius, arena.cy - arena.radius,
     arena.cx + arena.radius, arena.cy + arena.radius
   );
-  gradient.addColorStop(0, '#00f0ff');
-  gradient.addColorStop(0.5, '#ff007f');
-  gradient.addColorStop(1, '#00f0ff');
+  gradient.addColorStop(0, '#00b4d8');
+  gradient.addColorStop(0.5, '#ff4d6d');
+  gradient.addColorStop(1, '#00b4d8');
   
   ctx.strokeStyle = gradient;
   ctx.lineWidth = 8;
-  ctx.shadowBlur = 25;
-  ctx.shadowColor = 'rgba(0, 191, 255, 0.5)';
+  ctx.shadowBlur = 20;
+  ctx.shadowColor = 'rgba(255, 105, 180, 0.4)';
   ctx.beginPath();
   ctx.arc(arena.cx, arena.cy, arena.radius, 0, Math.PI * 2);
   ctx.stroke();
@@ -1034,10 +967,8 @@ function drawArena(ctx) {
   
   for (let x = startX; x <= endX; x += step) {
     for (let y = startY; y <= endY; y += step) {
-      // 円の内側にある線のみ描く
       const dist = Math.hypot(x - arena.cx, y - arena.cy);
       if (dist < arena.radius) {
-        // 十字グリッドの小片を描く
         ctx.moveTo(x - 5, y);
         ctx.lineTo(x + 5, y);
         ctx.moveTo(x, y - 5);
@@ -1049,131 +980,44 @@ function drawArena(ctx) {
   ctx.restore();
 }
 
-function drawDragIndicator(ctx) {
-  const p = state.player;
-  const dx = state.dragCurrent.x - state.dragStart.x;
-  const dy = state.dragCurrent.y - state.dragStart.y;
-  const len = Math.min(state.maxDragLen, Math.hypot(dx, dy));
-  
-  if (len < 10) return;
-  
-  const angle = Math.atan2(dy, dx);
-  
-  // プレイヤーがダッシュ（発射）される方向 (逆方向)
-  const targetAngle = angle + Math.PI;
-  
-  ctx.save();
-  ctx.translate(p.x, p.y);
-  
-  // ドラッグ量（パワー）に応じた色
-  const ratio = len / state.maxDragLen;
-  const strokeColor = ratio > 0.75 
-    ? 'rgba(255, 0, 50, 0.8)' // 強：赤
-    : ratio > 0.4 
-      ? 'rgba(255, 230, 0, 0.8)' // 中：黄
-      : 'rgba(0, 240, 255, 0.8)'; // 弱：青
-  
-  ctx.strokeStyle = strokeColor;
-  ctx.fillStyle = strokeColor;
-  ctx.lineWidth = 3 + ratio * 3;
-  ctx.shadowBlur = 15;
-  ctx.shadowColor = strokeColor;
-  
-  // 1. 引っ張り線（プレイヤーからマウスと反対のダッシュ方向へ伸ばす矢印）
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  const arrowLen = len * 1.2;
-  const ax = Math.cos(targetAngle) * arrowLen;
-  const ay = Math.sin(targetAngle) * arrowLen;
-  ctx.lineTo(ax, ay);
-  ctx.stroke();
-  
-  // 矢印の先端
-  ctx.beginPath();
-  ctx.moveTo(ax, ay);
-  const wingAngle1 = targetAngle + 2.5;
-  const wingAngle2 = targetAngle - 2.5;
-  const wingLen = 12 + ratio * 8;
-  ctx.lineTo(ax + Math.cos(wingAngle1) * wingLen, ay + Math.sin(wingAngle1) * wingLen);
-  ctx.lineTo(ax + Math.cos(wingAngle2) * wingLen, ay + Math.sin(wingAngle2) * wingLen);
-  ctx.closePath();
-  ctx.fill();
-  
-  // 2. 引っ張っている物理的なガイドライン（マウスポインターへのゴムバンド）
-  ctx.restore();
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
-  ctx.lineWidth = 2.0;
-  ctx.setLineDash([4, 4]);
-  ctx.beginPath();
-  ctx.moveTo(p.x, p.y);
-  ctx.lineTo(state.dragCurrent.x, state.dragCurrent.y);
-  ctx.stroke();
-  
-  ctx.restore();
-}
-
-// --- Interaction / Control Logics ---
+// --- Pointer Control Setup ---
 
 function setupControls() {
-  const handleTriggerDash = (e) => {
+  const getMousePos = (e) => {
+    const rect = state.canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: clientX - rect.left,
+      y: clientY - rect.top
+    };
+  };
+  
+  const handlePointerDown = (e) => {
     if (state.gameState !== 'playing' || state.player.isFalling) return;
     initAudio();
     
-    const rect = state.canvas.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const clickY = e.clientY - rect.top;
-    const now = performance.now();
+    state.isPointerDown = true;
+    state.pointerPos = getMousePos(e);
     
-    // クールダウン判定 (連打でスムーズに加速できるよう 100ms に短縮)
-    if (now - state.player.lastDashTime > 100) {
-      state.player.lastDashTime = now;
-      
-      // プレイヤーからタップ位置へのベクトル
-      const angle = Math.atan2(clickY - state.player.y, clickX - state.player.x);
-      
-      // 加速度 (連打で徐々にスピードが乗るように調整)
-      let accel = 2.4;
-      
-      // パワーアップ補正
-      if (state.activePowerup && state.activePowerup.type === 'boost') {
-        accel *= 1.5;
-      }
-      
-      // 速度を「加算」する (徐々に加速)
-      state.player.vx += Math.cos(angle) * accel;
-      state.player.vy += Math.sin(angle) * accel;
-      
-      // 最高速度制限 (制御不能にならないようにリミッターを設ける)
-      const speed = Math.hypot(state.player.vx, state.player.vy);
-      const maxSpeed = state.activePowerup && state.activePowerup.type === 'boost' ? 14.0 : 9.5;
-      if (speed > maxSpeed) {
-        state.player.vx = (state.player.vx / speed) * maxSpeed;
-        state.player.vy = (state.player.vy / speed) * maxSpeed;
-      }
-      
-      playSound('dash');
-      
-      // ダッシュ方向への火花エフェクト
-      const sparkCount = 10;
-      for (let i = 0; i < sparkCount; i++) {
-        const a = angle + (Math.random() * 0.6 - 0.3);
-        const f = Math.random() * 5 + 1.5;
-        state.particles.push(new SparkParticle(
-          state.player.x + Math.cos(angle) * state.player.radius,
-          state.player.y + Math.sin(angle) * state.player.radius,
-          '#ffffff',
-          Math.random() * 3 + 1.0,
-          Math.cos(a) * f + (Math.random() * 2 - 1),
-          Math.sin(a) * f + (Math.random() * 2 - 1),
-          0.04
-        ));
-      }
-    }
+    // 加速開始音（ピュン！）
+    playSound('dash');
   };
   
-  // PC / モバイル 共通で pointerdown イベントを監視
-  state.canvas.addEventListener('pointerdown', handleTriggerDash);
+  const handlePointerMove = (e) => {
+    if (!state.isPointerDown) return;
+    state.pointerPos = getMousePos(e);
+  };
+  
+  const handlePointerUp = () => {
+    state.isPointerDown = false;
+  };
+  
+  // PC / モバイル 共通のポインターリスナー
+  state.canvas.addEventListener('pointerdown', handlePointerDown);
+  window.addEventListener('pointermove', handlePointerMove);
+  window.addEventListener('pointerup', handlePointerUp);
+  window.addEventListener('pointercancel', handlePointerUp);
 }
 
 // 浮遊テキスト通知
@@ -1183,8 +1027,9 @@ function showFloatMessage(text, color) {
   el.className = 'hud-float-msg';
   el.textContent = text;
   el.style.left = `${state.arena.cx}px`;
-  el.style.top = `${state.arena.cy - state.arena.radius * 0.3}px`;
-  el.style.textShadow = `0 0 15px ${color}`;
+  el.style.top = `${state.arena.cy - state.arena.radius * 0.35}px`;
+  el.style.textShadow = `0 2px 10px rgba(0,0,0,0.1)`;
+  el.style.color = color;
   
   container.appendChild(el);
   
@@ -1209,12 +1054,12 @@ function setupUI() {
   quitBtn.addEventListener('click', quitGame);
   
   shareBtn.addEventListener('click', () => {
-    const textToCopy = `【Bumper Neon Arena】アリーナサバイバル！\n到達WAVE: WAVE ${state.wave}\n撃破数: ${state.defeated}エネミー\n弾き飛ばして生き残れ！💥\n#BumperNeonArena`;
+    const textToCopy = `【ぷにぷにアリーナ】ぷるぷる押し出しバトル！\n到達WAVE: WAVE ${state.wave}\nおとしたゼリー: ${state.defeated}匹\nぷにっと吹き飛ばして生き残れ！🍮💥\n#ぷにぷにアリーナ`;
     
     navigator.clipboard.writeText(textToCopy).then(() => {
       const toast = document.createElement('div');
       toast.className = 'toast-msg';
-      toast.textContent = 'スコアをクリップボードにコピーしました！';
+      toast.textContent = 'スコアをコピーしたよ！';
       document.body.appendChild(toast);
       
       requestAnimationFrame(() => {
