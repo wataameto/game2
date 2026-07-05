@@ -298,8 +298,8 @@ class Bumper {
   }
   
   update(cx, cy, arenaRadius) {
-    // 摩擦 (操作性を良くするため減速を少し早める)
-    const friction = 0.965;
+    // 摩擦 (重厚感を出すため、かなり減速を早くする)
+    const friction = 0.91;
     this.vx *= friction;
     this.vy *= friction;
     
@@ -435,7 +435,7 @@ class Bumper {
       
       // チャージ完了（ダッシュ可能）状態のインジケーター
       const now = performance.now();
-      const isReady = now - this.lastDashTime > 400; // 400ms クールダウン
+      const isReady = now - this.lastDashTime > 500; // 500ms クールダウン
       
       if (isReady && !this.isFalling) {
         ctx.strokeStyle = 'rgba(0, 240, 255, 0.4)';
@@ -702,9 +702,9 @@ function startGame() {
   state.player = new Bumper(
     state.arena.cx,
     state.arena.cy,
-    22, // 半径
+    24, // 半径 (少し大きくして重厚感をプラス)
     '#00f0ff', // シアン
-    25, // 質量
+    90, // 質量 (重戦車のようにずっしり重く)
     'player'
   );
   
@@ -1141,15 +1141,15 @@ function setupControls() {
     const clickY = e.clientY - rect.top;
     const now = performance.now();
     
-    // クールダウン判定 (400ms)
-    if (now - state.player.lastDashTime > 400) {
+    // クールダウン判定 (500ms)
+    if (now - state.player.lastDashTime > 500) {
       state.player.lastDashTime = now;
       
       // プレイヤーからタップ位置へのベクトル
       const angle = Math.atan2(clickY - state.player.y, clickX - state.player.x);
       
-      // ダッシュのパワー (制御しやすくするためマイルドに調整)
-      let power = 11.5;
+      // ダッシュのパワー (重戦車のようにずっしり遅く)
+      let power = 6.5;
       
       // パワーアップ補正
       if (state.activePowerup && state.activePowerup.type === 'boost') {
