@@ -840,35 +840,38 @@ function gameLoop() {
   // 1. アリーナ（リング）の描画
   drawArena(ctx);
   
-  // 2. プレイヤーの目的地への自動加速移動 (徐々に加速)
+  // 2. プレイヤーの目的地への自動加速移動 (徐々に加速 ＆ 到着前に自動減速)
   if (state.targetPos && state.player && !state.player.isFalling) {
     const p = state.player;
     const dx = state.targetPos.x - p.x;
     const dy = state.targetPos.y - p.y;
     const dist = Math.hypot(dx, dy);
     
-    if (dist < 20) {
-      // 目的地に十分近づいたら加速を終了し、あとは摩擦で自然に滑り込ませる
+    if (dist < 6) {
+      // 目的地にほぼ到着したら、目標をクリアして速度も完全に0にして静止させる
       state.targetPos = null;
+      p.vx = 0;
+      p.vy = 0;
     } else {
       const angle = Math.atan2(dy, dx);
       
-      // 毎フレーム力を加えて、徐々に加速させる (慣性物理)
-      let accel = 0.38;
+      // イージング：目標速度を設定する (目的地に近づくほど減速)
+      let targetSpeed = 8.5; // 標準最高速
       if (state.activePowerup && state.activePowerup.type === 'boost') {
-        accel *= 1.6;
+        targetSpeed = 13.0;
       }
       
-      p.vx += Math.cos(angle) * accel;
-      p.vy += Math.sin(angle) * accel;
-      
-      // スピード上限 (制御可能な気持ちいい最高速)
-      const speed = Math.hypot(p.vx, p.vy);
-      const maxSpeed = state.activePowerup && state.activePowerup.type === 'boost' ? 13.0 : 8.5;
-      if (speed > maxSpeed) {
-        p.vx = (p.vx / speed) * maxSpeed;
-        p.vy = (p.vy / speed) * maxSpeed;
+      // 目的地手前 70px からイージング（徐々にスピードを落とす）
+      if (dist < 70) {
+        targetSpeed *= (dist / 70);
       }
+      
+      // 現在の速度から目標速度に向けて滑らかに追従・加速させる (イージング係数 0.08)
+      const targetVx = Math.cos(angle) * targetSpeed;
+      const targetVy = Math.sin(angle) * targetSpeed;
+      
+      p.vx += (targetVx - p.vx) * 0.08;
+      p.vy += (targetVy - p.vy) * 0.08;
       
       // 移動中の泡エフェクト
       if (Math.random() < 0.2) {
@@ -988,8 +991,19 @@ function drawArena(ctx) {
 function setupControls() {
   const getMousePos = (e) => {
     const rect = state.canvas.getBoundingClientRect();
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    
+    // タッチデバイスとマウスデバイスの両方で確実に座標を取得するフォールバック
+    let clientX = e.clientX;
+    let clientY = e.clientY;
+    
+    if (e.touches && e.touches.length > 0) {
+      clientX = e.touches[0].clientX;
+      clientY = e.touches[0].clientY;
+    } else if (e.changedTouches && e.changedTouches.length > 0) {
+      clientX = e.changedTouches[0].clientX;
+      clientY = e.changedTouches[0].clientY;
+    }
+    
     return {
       x: clientX - rect.left,
       y: clientY - rect.top
@@ -1002,6 +1016,9 @@ function setupControls() {
     
     const pos = getMousePos(e);
     state.targetPos = { x: pos.x, y: pos.y };
+    
+    // デバッグログ (実機確認用)
+    console.log(`[PuniPuni] TargetPos: (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}), PlayerAt: (${state.player.x.toFixed(1)}, ${state.player.y.toFixed(1)}), Dist: ${Math.hypot(pos.x - state.player.x, pos.y - state.player.y).toFixed(1)}`);
     
     // 加速開始音（ピュン！）
     playSound('dash');

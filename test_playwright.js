@@ -29,6 +29,11 @@ const path = require('path');
   console.log('Waiting for game screen initialization...');
   await page.waitForTimeout(3000);
 
+  // キャンバスをクリックして移動をトリガー (テスト用)
+  console.log('Simulating click on canvas...');
+  await page.mouse.click(200, 200);
+  await page.waitForTimeout(500);
+
   // スクリーンショットの撮影パス (Geminiのアーティファクトディレクトリ)
   const screenshotPath = '/Users/user/.gemini/antigravity-cli/brain/ddf032ee-c073-49b0-9ddb-9994f11af016/screenshot.png';
   console.log(`Taking screenshot and saving to: ${screenshotPath}`);
