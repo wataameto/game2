@@ -668,6 +668,16 @@ function startGame() {
 function startWave() {
   state.enemies = [];
   state.powerups = [];
+  state.arena.radius = state.arena.baseRadius; // WAVE開始時にアリーナサイズを必ずリセット！
+  
+  // プレイヤーの位置と速度を中央に安全リセット (スポーン衝突や再帰ループ防止)
+  if (state.player) {
+    state.player.x = state.arena.cx;
+    state.player.y = state.arena.cy;
+    state.player.vx = 0;
+    state.player.vy = 0;
+    state.targetPos = null;
+  }
   
   const count = Math.min(3 + state.wave * 2, 16);
   const types = ['enemy'];
@@ -708,16 +718,21 @@ function startWave() {
   }
 }
 
-function spawnEnemyRandomly(types = ['enemy']) {
-  const margin = 80;
+function spawnEnemyRandomly(types = ['enemy'], depth = 0) {
+  // 無限再帰によるスタックオーバーフローを100%防止する安全フラグ
+  const forceSpawn = depth > 8;
+  
+  const margin = 60; // マージンを少し狭めてスポーン可能エリアを広げる
   const spawnAngle = Math.random() * Math.PI * 2;
-  const dist = Math.random() * (state.arena.radius - margin) + 40;
+  const maxSpawnDist = Math.max(30, state.arena.radius - margin);
+  const dist = Math.random() * maxSpawnDist + 20;
+  
   const x = state.arena.cx + Math.cos(spawnAngle) * dist;
   const y = state.arena.cy + Math.sin(spawnAngle) * dist;
   
   const distToPlayer = Math.hypot(x - state.player.x, y - state.player.y);
-  if (distToPlayer < 100) {
-    spawnEnemyRandomly(types);
+  if (distToPlayer < 75 && !forceSpawn) {
+    spawnEnemyRandomly(types, depth + 1);
     return;
   }
   
