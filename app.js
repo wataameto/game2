@@ -298,8 +298,8 @@ class Bumper {
   }
   
   update(cx, cy, arenaRadius) {
-    // 摩擦
-    const friction = 0.985;
+    // 摩擦 (操作性を良くするため減速を少し早める)
+    const friction = 0.965;
     this.vx *= friction;
     this.vy *= friction;
     
@@ -1148,12 +1148,12 @@ function setupControls() {
       // プレイヤーからタップ位置へのベクトル
       const angle = Math.atan2(clickY - state.player.y, clickX - state.player.x);
       
-      // ダッシュのパワー
-      let power = 17.5;
+      // ダッシュのパワー (制御しやすくするためマイルドに調整)
+      let power = 11.5;
       
       // パワーアップ補正
       if (state.activePowerup && state.activePowerup.type === 'boost') {
-        power *= 1.5;
+        power *= 1.4;
       }
       
       state.player.vx = Math.cos(angle) * power;
