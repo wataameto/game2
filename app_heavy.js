@@ -677,6 +677,7 @@ function startWave() {
   
   const isBossWave = state.wave % 5 === 0;
   
+  if (isBossWave) {
     const waveScale = 1.0 + (state.wave - 5) * 0.12;
     const bossRadius = 50 * (1.0 + (state.wave - 5) * 0.02);
     
