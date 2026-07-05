@@ -298,8 +298,8 @@ class Bumper {
   }
   
   update(cx, cy, arenaRadius) {
-    // 摩擦 (プレイヤーは極めて重くすぐ止まる、敵は快適に滑る)
-    const friction = this.type === 'player' ? 0.82 : 0.985;
+    // 摩擦 (適度に滑るように調整、プレイヤーは少し重く0.95、敵は0.985)
+    const friction = this.type === 'player' ? 0.95 : 0.985;
     this.vx *= friction;
     this.vy *= friction;
     
@@ -433,23 +433,7 @@ class Bumper {
         }
       }
       
-      // チャージ完了（ダッシュ可能）状態のインジケーター
-      const now = performance.now();
-      const isReady = now - this.lastDashTime > 350; // 350ms クールダウン (小刻みに連打可能に)
-      
-      if (isReady && !this.isFalling) {
-        ctx.strokeStyle = 'rgba(0, 240, 255, 0.4)';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([2, 4]); // 点線の円
-        ctx.beginPath();
-        ctx.arc(0, 0, this.radius + 8, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]); // 実線に戻す
-      } else if (!isReady && !this.isFalling) {
-        // チャージ中は自機を少し暗めにする
-        coreColor = 'rgba(150, 150, 150, 0.6)';
-        ctx.shadowBlur = 8;
-      }
+      // チャージ表示はクリック連打式になったため削除
       
       // プレイヤーがダッシュ（急加速中）の時は白熱
       const speed = Math.hypot(this.vx, this.vy);
@@ -1141,45 +1125,54 @@ function setupControls() {
     const clickY = e.clientY - rect.top;
     const now = performance.now();
     
-    // クールダウン判定 (350ms)
-    if (now - state.player.lastDashTime > 350) {
+    // クールダウン判定 (連打でスムーズに加速できるよう 100ms に短縮)
+    if (now - state.player.lastDashTime > 100) {
       state.player.lastDashTime = now;
       
       // プレイヤーからタップ位置へのベクトル
       const angle = Math.atan2(clickY - state.player.y, clickX - state.player.x);
       
-      // ダッシュのパワー (超・重量鉄球ダッシュ)
-      let power = 4.2;
+      // 加速度 (連打で徐々にスピードが乗るように調整)
+      let accel = 2.4;
       
       // パワーアップ補正
       if (state.activePowerup && state.activePowerup.type === 'boost') {
-        power *= 1.4;
+        accel *= 1.5;
       }
       
-      state.player.vx = Math.cos(angle) * power;
-      state.player.vy = Math.sin(angle) * power;
+      // 速度を「加算」する (徐々に加速)
+      state.player.vx += Math.cos(angle) * accel;
+      state.player.vy += Math.sin(angle) * accel;
+      
+      // 最高速度制限 (制御不能にならないようにリミッターを設ける)
+      const speed = Math.hypot(state.player.vx, state.player.vy);
+      const maxSpeed = state.activePowerup && state.activePowerup.type === 'boost' ? 14.0 : 9.5;
+      if (speed > maxSpeed) {
+        state.player.vx = (state.player.vx / speed) * maxSpeed;
+        state.player.vy = (state.player.vy / speed) * maxSpeed;
+      }
       
       playSound('dash');
       
       // ダッシュ方向への火花エフェクト
-      const sparkCount = 15;
+      const sparkCount = 10;
       for (let i = 0; i < sparkCount; i++) {
         const a = angle + (Math.random() * 0.6 - 0.3);
-        const f = Math.random() * 6 + 2;
+        const f = Math.random() * 5 + 1.5;
         state.particles.push(new SparkParticle(
           state.player.x + Math.cos(angle) * state.player.radius,
           state.player.y + Math.sin(angle) * state.player.radius,
           '#ffffff',
-          Math.random() * 4 + 1.5,
+          Math.random() * 3 + 1.0,
           Math.cos(a) * f + (Math.random() * 2 - 1),
           Math.sin(a) * f + (Math.random() * 2 - 1),
-          0.03
+          0.04
         ));
       }
     }
   };
   
-  // PC / モバイル 共通で pointerdown イベントを監視 (touch-action: none との組み合わせで完全に機能します)
+  // PC / モバイル 共通で pointerdown イベントを監視
   state.canvas.addEventListener('pointerdown', handleTriggerDash);
 }
 
