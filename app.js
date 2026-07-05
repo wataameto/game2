@@ -41,9 +41,9 @@ const state = {
 
 // --- Powerup Config ---
 const POWERUP_TYPES = [
-  { type: 'giga', name: 'MEGA SIZE', icon: '🔮', color: 'oklch(0.85 0.18 90)' },    // 黄色
-  { type: 'shield', name: 'SHIELD', icon: '🛡️', color: 'oklch(0.78 0.2 140)' },   // 緑
-  { type: 'boost', name: 'SUPER DASH', icon: '⚡', color: 'oklch(0.65 0.25 330)' }  // マゼンタ
+  { type: 'giga', name: 'MEGA SIZE', icon: '🔮', color: '#ffea00' },    // 黄色
+  { type: 'shield', name: 'SHIELD', icon: '🛡️', color: '#00ff66' },   // 緑
+  { type: 'boost', name: 'SUPER DASH', icon: '⚡', color: '#ff007f' }  // マゼンタ
 ];
 
 // --- Audio Synthesizer ---
@@ -421,7 +421,7 @@ class Bumper {
     if (this.type === 'player') {
       if (state.activePowerup) {
         if (state.activePowerup.type === 'shield') {
-          strokeColor = 'oklch(0.78 0.2 140)'; // 緑シールド
+          strokeColor = '#00ff66'; // 緑シールド
           // シールド外枠をさらに描画
           ctx.strokeStyle = strokeColor;
           ctx.lineWidth = 4;
@@ -429,7 +429,7 @@ class Bumper {
           ctx.arc(0, 0, this.radius + 6, 0, Math.PI * 2);
           ctx.stroke();
         } else if (state.activePowerup.type === 'boost') {
-          strokeColor = 'oklch(0.65 0.25 330)'; // マゼンタダッシュ
+          strokeColor = '#ff007f'; // マゼンタダッシュ
         }
       }
       
@@ -685,7 +685,7 @@ function startGame() {
     state.arena.cx,
     state.arena.cy,
     22, // 半径
-    'oklch(0.75 0.2 195)', // シアン
+    '#00f0ff', // シアン
     25, // 質量
     'player'
   );
@@ -732,7 +732,7 @@ function startWave() {
     state.enemies.push(new Bumper(
       bossX, bossY,
       bossRadius,
-      'oklch(0.62 0.22 25)', // 赤色
+      '#ff0033', // 赤色
       180, // 圧倒的な質量
       'boss'
     ));
@@ -743,13 +743,13 @@ function startWave() {
       spawnEnemyRandomly();
     }
     
-    showFloatMessage(`BOSS WAVE ${state.wave}!`, 'oklch(0.62 0.22 25)');
+    showFloatMessage(`BOSS WAVE ${state.wave}!`, '#ff0033');
   } else {
     // 通常ウェーブ
     for (let i = 0; i < count; i++) {
       spawnEnemyRandomly(types);
     }
-    showFloatMessage(`WAVE ${state.wave}`, 'oklch(0.75 0.2 195)');
+    showFloatMessage(`WAVE ${state.wave}`, '#00f0ff');
   }
 }
 
@@ -770,16 +770,16 @@ function spawnEnemyRandomly(types = ['enemy']) {
   const selectedType = types[Math.floor(Math.random() * types.length)];
   
   let radius = 20;
-  let color = 'oklch(0.65 0.25 330)'; // マゼンタ
+  let color = '#ff007f'; // マゼンタ
   let mass = 20;
   
   if (selectedType === 'speedy') {
     radius = 15;
-    color = 'oklch(0.78 0.2 140)'; // ネオングリーン
+    color = '#00ff66'; // ネオングリーン
     mass = 12;
   } else if (selectedType === 'heavy') {
     radius = 28;
-    color = 'oklch(0.85 0.18 90)'; // ネオンイエロー
+    color = '#ffea00'; // ネオンイエロー
     mass = 75;
   }
   
@@ -794,7 +794,7 @@ function handleEnemyFell(enemy) {
   const now = performance.now();
   if (now - state.lastDefeatTime < 2000) {
     state.multiplier = Math.min(5.0, state.multiplier + 0.5);
-    showFloatMessage(`Combo x${state.multiplier.toFixed(1)}!`, 'oklch(0.85 0.18 90)');
+    showFloatMessage(`Combo x${state.multiplier.toFixed(1)}!`, '#ffea00');
   } else {
     state.multiplier = 1.0;
   }
@@ -813,7 +813,7 @@ function handleEnemyFell(enemy) {
   if (activeEnemies.length === 0) {
     playSound('waveclear');
     state.wave++;
-    showFloatMessage("WAVE CLEAR!", 'oklch(0.78 0.2 140)');
+    showFloatMessage("WAVE CLEAR!", '#00ff66');
     
     // ちょっとディレイして次のウェーブを開始
     setTimeout(() => {
@@ -869,7 +869,7 @@ function updatePowerUpTimer() {
     state.player.radius = state.player.baseRadius;
     state.player.mass = state.player.baseMass;
     document.getElementById('powerup-status').style.display = 'none';
-    showFloatMessage("POWER DOWN", 'oklch(0.62 0.22 25)');
+    showFloatMessage("POWER DOWN", '#ff0033');
   } else {
     // ゲージの割合更新
     const ratio = Math.max(0, timeLeft / state.activePowerup.duration);
