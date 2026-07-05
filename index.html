@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ぷにぷにアリーナ - 爽快ぷるぷる押し出しバトル (v1.4.0)</title>
+  <title>ぷにぷにアリーナ - 爽快ぷるぷる押し出しバトル (v1.4.1)</title>
   <meta name="description" content="パステル調の可愛い世界で、ぷるぷるのゼリーたちを押し出し合う、癒しと爽快感の物理アクションブラウザゲーム。ストレス解消にぴったり！">
   
   <!-- Disable Browser Cache -->
@@ -33,7 +33,7 @@
   <main id="lobby-screen" class="screen active">
     <div class="container">
       <header class="game-header">
-        <div class="version-tag">ver 1.4.0</div>
+        <div class="version-tag">ver 1.4.1</div>
         <h1 class="logo-text">ぷにぷに<span>ARENA</span></h1>
         <p class="subtitle">おして、ぷるぷる、おとしあえ！かわいいゼリーのぶつかり合い</p>
       </header>
@@ -56,22 +56,27 @@
           </div>
         </div>
 
-        <!-- 難易度選択モード -->
-        <div class="difficulty-select-container">
-          <span class="diff-label">むずかしさ</span>
-          <div class="difficulty-select">
-            <button type="button" class="btn-diff" data-diff="easy">やさしい</button>
-            <button type="button" class="btn-diff active" data-diff="normal">ふつう</button>
-            <button type="button" class="btn-diff" data-diff="hard">ハード</button>
+        <!-- 難易度別の即時スタートボタン -->
+        <div class="start-actions-container">
+          <span class="diff-label">あそぶモードをえらんでね！</span>
+          <div class="start-actions">
+            <button type="button" class="btn-start easy" data-diff="easy">
+              <span class="btn-icon-emoji">🍮</span>
+              <span class="btn-text-main">やさしい</span>
+              <span class="btn-text-sub">（のんびり）</span>
+            </button>
+            <button type="button" class="btn-start normal" data-diff="normal">
+              <span class="btn-icon-emoji">🍹</span>
+              <span class="btn-text-main">ふつう</span>
+              <span class="btn-text-sub">（標準モード）</span>
+            </button>
+            <button type="button" class="btn-start hard" data-diff="hard">
+              <span class="btn-icon-emoji">🍓</span>
+              <span class="btn-text-main">ハード</span>
+              <span class="btn-text-sub">（超スリル！）</span>
+            </button>
           </div>
         </div>
-
-        <button id="start-game-btn" class="btn-action pulse">
-          アリーナであそぶ！
-          <svg class="icon-heart" viewBox="0 0 24 24" width="24" height="24">
-            <path fill="currentColor" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-          </svg>
-        </button>
       </section>
 
       <footer class="lobby-footer">

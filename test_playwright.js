@@ -19,11 +19,11 @@ const path = require('path');
   await page.goto('http://127.0.0.1:8082');
 
   // ロビー画面の確認
-  await page.waitForSelector('#start-game-btn');
+  await page.waitForSelector('.btn-start.normal');
   console.log('Lobby screen loaded. Clicking start button...');
   
-  // 「アリーナへ入場する」ボタンをクリック
-  await page.click('#start-game-btn');
+  // 「ふつう」ボタンをクリックして即時スタート
+  await page.click('.btn-start.normal');
   
   // アニメーションとウェーブ開始のディレイを考慮して3秒待つ
   console.log('Waiting for game screen initialization...');

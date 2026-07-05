@@ -1112,24 +1112,20 @@ function showFloatMessage(text, color) {
 // --- DOM UI Setup ---
 
 function setupUI() {
-  const startBtn = document.getElementById('start-game-btn');
   const restartBtn = document.getElementById('restart-btn');
   const quitBtn = document.getElementById('quit-btn');
   const shareBtn = document.getElementById('share-btn');
   const gameoverDialog = document.getElementById('gameover-dialog');
   
-  // 難易度切り替えトグルのハンドリング
-  const diffBtns = document.querySelectorAll('.btn-diff');
-  diffBtns.forEach(btn => {
+  // 難易度別の即時スタートボタンのハンドリング
+  const startBtns = document.querySelectorAll('.btn-start');
+  startBtns.forEach(btn => {
     btn.addEventListener('click', () => {
-      diffBtns.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
       state.difficulty = btn.dataset.diff;
-      playSound('hit', 0.8); // 選択音
+      startGame();
     });
   });
   
-  startBtn.addEventListener('click', startGame);
   restartBtn.addEventListener('click', () => {
     gameoverDialog.close();
     startGame();
