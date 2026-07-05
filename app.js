@@ -433,6 +433,24 @@ class Bumper {
         }
       }
       
+      // チャージ完了（ダッシュ可能）状態のインジケーター
+      const now = performance.now();
+      const isReady = now - this.lastDashTime > 400; // 400ms クールダウン
+      
+      if (isReady && !this.isFalling) {
+        ctx.strokeStyle = 'rgba(0, 240, 255, 0.4)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([2, 4]); // 点線の円
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius + 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]); // 実線に戻す
+      } else if (!isReady && !this.isFalling) {
+        // チャージ中は自機を少し暗めにする
+        coreColor = 'rgba(150, 150, 150, 0.6)';
+        ctx.shadowBlur = 8;
+      }
+      
       // プレイヤーがダッシュ（急加速中）の時は白熱
       const speed = Math.hypot(this.vx, this.vy);
       if (speed > 8.0) {
@@ -982,10 +1000,7 @@ function gameLoop() {
     return alive;
   });
   
-  // 7. スリングショット操作時の引っ張りプレビュー
-  if (state.isDragging && !state.player.isFalling) {
-    drawDragIndicator(ctx);
-  }
+  // 7. スリングショット操作時の引っ張りプレビューはクリック式になったため削除
   
   state.animationId = requestAnimationFrame(gameLoop);
 }
@@ -1127,56 +1142,26 @@ function setupControls() {
     };
   };
   
-  const handleStart = (e) => {
+  const handleTriggerDash = (e) => {
     if (state.gameState !== 'playing' || state.player.isFalling) return;
     initAudio();
     
     const pos = getMousePos(e);
+    const now = performance.now();
     
-    // プレイヤーの近くをタップした場合のみドラッグ開始とする
-    const distToPlayer = Math.hypot(pos.x - state.player.x, pos.y - state.player.y);
-    if (distToPlayer < state.player.radius * 2.2) {
-      state.isDragging = true;
-      state.dragStart = pos;
-      state.dragCurrent = pos;
+    // クールダウン判定 (400ms)
+    if (now - state.player.lastDashTime > 400) {
+      state.player.lastDashTime = now;
       
-      startChargeSound();
-    }
-  };
-  
-  const handleMove = (e) => {
-    if (!state.isDragging) return;
-    state.dragCurrent = getMousePos(e);
-    
-    // チャージ音の更新
-    const dx = state.dragCurrent.x - state.dragStart.x;
-    const dy = state.dragCurrent.y - state.dragStart.y;
-    const len = Math.hypot(dx, dy);
-    const ratio = Math.min(1.0, len / state.maxDragLen);
-    updateChargeSound(ratio);
-  };
-  
-  const handleEnd = () => {
-    if (!state.isDragging) return;
-    state.isDragging = false;
-    
-    stopChargeSound();
-    
-    const dx = state.dragCurrent.x - state.dragStart.x;
-    const dy = state.dragCurrent.y - state.dragStart.y;
-    const len = Math.hypot(dx, dy);
-    
-    if (len > 12) {
-      // 弾く (逆方向に速度を追加)
-      const ratio = Math.min(1.0, len / state.maxDragLen);
-      const angle = Math.atan2(dy, dx) + Math.PI; // 逆方向
+      // プレイヤーからタップ位置へのベクトル
+      const angle = Math.atan2(pos.y - state.player.y, pos.x - state.player.x);
       
       // ダッシュのパワー
-      let power = 5.0 + ratio * 15.0;
+      let power = 17.5;
       
-      // 武器・パワーアップ補正
+      // パワーアップ補正
       if (state.activePowerup && state.activePowerup.type === 'boost') {
-        power *= 1.6;
+        power *= 1.5;
       }
       
       state.player.vx = Math.cos(angle) * power;
@@ -1184,40 +1169,32 @@ function setupControls() {
       
       playSound('dash');
       
-      // 発射時の派手な火花エフェクト
-      const sparkCount = Math.floor(8 + ratio * 12);
+      // ダッシュ方向への火花エフェクト
+      const sparkCount = 15;
       for (let i = 0; i < sparkCount; i++) {
-        const a = angle + (Math.random() * 0.8 - 0.4);
-        const f = Math.random() * 5 * ratio;
+        const a = angle + (Math.random() * 0.6 - 0.3);
+        const f = Math.random() * 6 + 2;
         state.particles.push(new SparkParticle(
-          state.player.x, state.player.y,
+          state.player.x + Math.cos(angle) * state.player.radius,
+          state.player.y + Math.sin(angle) * state.player.radius,
           '#ffffff',
-          Math.random() * 4 + 1,
-          Math.cos(a) * -f + (Math.random() * 2 - 1),
-          Math.sin(a) * -f + (Math.random() * 2 - 1),
-          0.04
+          Math.random() * 4 + 1.5,
+          Math.cos(a) * f + (Math.random() * 2 - 1),
+          Math.sin(a) * f + (Math.random() * 2 - 1),
+          0.03
         ));
       }
     }
   };
   
-  // PC listeners
-  state.canvas.addEventListener('mousedown', handleStart);
-  window.addEventListener('mousemove', handleMove);
-  window.addEventListener('mouseup', handleEnd);
+  // PC listeners (単にクリックした瞬間に実行)
+  state.canvas.addEventListener('mousedown', handleTriggerDash);
   
   // Touch listeners (mobile)
   state.canvas.addEventListener('touchstart', (e) => {
     e.preventDefault();
-    handleStart(e);
+    handleTriggerDash(e);
   }, { passive: false });
-  
-  window.addEventListener('touchmove', (e) => {
-    e.preventDefault();
-    handleMove(e);
-  }, { passive: false });
-  
-  window.addEventListener('touchend', handleEnd);
 }
 
 // 浮遊テキスト通知
