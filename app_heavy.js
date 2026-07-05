@@ -18,9 +18,8 @@ const state = {
   particles: [],
   powerups: [],
   
-  // Pointer Controls (For hold-to-accelerate)
-  isPointerDown: false,
-  pointerPos: { x: 0, y: 0 },
+  // Pointer Controls (目的地クリック移動用)
+  targetPos: null,
   
   // Arena Configuration
   arena: {
@@ -612,14 +611,14 @@ function startGame() {
   state.particles = [];
   state.powerups = [];
   state.activePowerup = null;
-  state.isPointerDown = false;
+  state.targetPos = null;
   
   // プレイヤー生成 (アリーナの中央、巨大な鉄球ゼリー)
   state.player = new Bumper(
     state.arena.cx,
     state.arena.cy,
     35, // 半径 (巨大サイズ)
-    '#00b4d8', // ソーダブルー
+    '#8ecae6', // ソーダブルー (パステル)
     1500, // 質量 (圧倒的重さ)
     'player'
   );
@@ -658,7 +657,7 @@ function startWave() {
     state.enemies.push(new Bumper(
       bossX, bossY,
       bossRadius,
-      '#7209b7', // 巨峰パープル
+      '#c8b6ff', // パステルパープル (巨峰)
       1600,
       'boss'
     ));
@@ -693,16 +692,16 @@ function spawnEnemyRandomly(types = ['enemy']) {
   const selectedType = types[Math.floor(Math.random() * types.length)];
   
   let radius = 20;
-  let color = '#ff4d6d'; // イチゴピンク (Normal)
+  let color = '#ff85a1'; // イチゴピンク (Normal)
   let mass = 20;
   
   if (selectedType === 'speedy') {
     radius = 16;
-    color = '#80ed99'; // メロングリーン
+    color = '#b7e4c7'; // ミントグリーン
     mass = 12;
   } else if (selectedType === 'heavy') {
     radius = 28;
-    color = '#ffe53b'; // レモンイエロー
+    color = '#ffd166'; // プリンイエロー
     mass = 75;
   }
   
@@ -841,38 +840,48 @@ function gameLoop() {
   // 1. アリーナ（リング）の描画
   drawArena(ctx);
   
-  // 2. プレイヤーの持続加速 (長押しホールド処理)
-  if (state.isPointerDown && state.player && !state.player.isFalling) {
-    const angle = Math.atan2(state.pointerPos.y - state.player.y, state.pointerPos.x - state.player.x);
+  // 2. プレイヤーの目的地への自動加速移動 (徐々に加速)
+  if (state.targetPos && state.player && !state.player.isFalling) {
+    const p = state.player;
+    const dx = state.targetPos.x - p.x;
+    const dy = state.targetPos.y - p.y;
+    const dist = Math.hypot(dx, dy);
     
-    // 加速度 (毎フレーム少しずつ加算することで「徐々に加速」を実現)
-    let accel = 0.16;
-    if (state.activePowerup && state.activePowerup.type === 'boost') {
-      accel *= 1.6;
-    }
-    
-    state.player.vx += Math.cos(angle) * accel;
-    state.player.vy += Math.sin(angle) * accel;
-    
-    // スピード上限 (重いため最高速もマイルドにして制御しやすくする)
-    const speed = Math.hypot(state.player.vx, state.player.vy);
-    const maxSpeed = state.activePowerup && state.activePowerup.type === 'boost' ? 12.0 : 7.5;
-    if (speed > maxSpeed) {
-      state.player.vx = (state.player.vx / speed) * maxSpeed;
-      state.player.vy = (state.player.vy / speed) * maxSpeed;
-    }
-    
-    // 加速中の可愛い泡エフェクト
-    if (Math.random() < 0.22) {
-      state.particles.push(new JellyParticle(
-        state.player.x - Math.cos(angle) * state.player.radius,
-        state.player.y - Math.sin(angle) * state.player.radius,
-        'rgba(255, 255, 255, 0.45)',
-        state.player.radius * 0.2,
-        -state.player.vx * 0.15 + (Math.random() * 2 - 1),
-        -state.player.vy * 0.15 + (Math.random() * 2 - 1),
-        0.05
-      ));
+    if (dist < 20) {
+      // 目的地に十分近づいたら加速を終了し、あとは摩擦で自然に滑り込ませる
+      state.targetPos = null;
+    } else {
+      const angle = Math.atan2(dy, dx);
+      
+      // 毎フレーム力を加えて、徐々に加速させる (慣性物理)
+      let accel = 0.38;
+      if (state.activePowerup && state.activePowerup.type === 'boost') {
+        accel *= 1.6;
+      }
+      
+      p.vx += Math.cos(angle) * accel;
+      p.vy += Math.sin(angle) * accel;
+      
+      // スピード上限 (制御可能な気持ちいい最高速)
+      const speed = Math.hypot(p.vx, p.vy);
+      const maxSpeed = state.activePowerup && state.activePowerup.type === 'boost' ? 13.0 : 8.5;
+      if (speed > maxSpeed) {
+        p.vx = (p.vx / speed) * maxSpeed;
+        p.vy = (p.vy / speed) * maxSpeed;
+      }
+      
+      // 移動中の泡エフェクト
+      if (Math.random() < 0.2) {
+        state.particles.push(new JellyParticle(
+          p.x - Math.cos(angle) * p.radius,
+          p.y - Math.sin(angle) * p.radius,
+          'rgba(255, 255, 255, 0.45)',
+          p.radius * 0.22,
+          -p.vx * 0.15 + (Math.random() * 2 - 1),
+          -p.vy * 0.15 + (Math.random() * 2 - 1),
+          0.04
+        ));
+      }
     }
   }
   
@@ -929,35 +938,29 @@ function drawArena(ctx) {
   
   ctx.save();
   
-  // 外側の境界線（パステルな光るリング）
-  arena.glowAngle += 0.005;
-  const gradient = ctx.createLinearGradient(
-    arena.cx - arena.radius, arena.cy - arena.radius,
-    arena.cx + arena.radius, arena.cy + arena.radius
-  );
-  gradient.addColorStop(0, '#00b4d8');
-  gradient.addColorStop(0.5, '#ff4d6d');
-  gradient.addColorStop(1, '#00b4d8');
-  
-  ctx.strokeStyle = gradient;
-  ctx.lineWidth = 8;
-  ctx.shadowBlur = 20;
-  ctx.shadowColor = 'rgba(255, 105, 180, 0.4)';
+  // 外側の境界線（お菓子のような丸い輪郭）
+  ctx.strokeStyle = '#ffccd5'; // パステルピンク
+  ctx.lineWidth = 10;
+  ctx.shadowBlur = 0;
   ctx.beginPath();
   ctx.arc(arena.cx, arena.cy, arena.radius, 0, Math.PI * 2);
   ctx.stroke();
   
-  // 内側のすりガラス効果＆グリッド模様 (ライトモード用に白さを強調)
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+  // 内側の細いシアンの境界線
+  ctx.strokeStyle = '#caf0f8';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(arena.cx, arena.cy, arena.radius - 5, 0, Math.PI * 2);
+  ctx.stroke();
+  
+  // 内側のすりガラス効果 (ライトモード用に白さを強調)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
   ctx.beginPath();
   ctx.arc(arena.cx, arena.cy, arena.radius, 0, Math.PI * 2);
   ctx.fill();
   
-  // アリーナ内部のグリッド（ライトモード用の薄い黒色のグリッド線）
-  ctx.strokeStyle = 'rgba(17, 22, 37, 0.04)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
+  // アリーナ内部のグリッド (十字ではなく、可愛い丸い水玉ドットを描く)
+  ctx.fillStyle = 'rgba(255, 182, 193, 0.4)';
   const step = 40;
   
   const startX = Math.floor((arena.cx - arena.radius) / step) * step;
@@ -965,17 +968,17 @@ function drawArena(ctx) {
   const startY = Math.floor((arena.cy - arena.radius) / step) * step;
   const endY = Math.ceil((arena.cy + arena.radius) / step) * step;
   
+  ctx.beginPath();
   for (let x = startX; x <= endX; x += step) {
     for (let y = startY; y <= endY; y += step) {
       const dist = Math.hypot(x - arena.cx, y - arena.cy);
-      if (dist < arena.radius) {
-        ctx.moveTo(x - 5, y);
-        ctx.lineTo(x + 5, y);
-        ctx.moveTo(x, y - 5);
-        ctx.lineTo(x, y + 5);
+      if (dist < arena.radius - 12) {
+        ctx.moveTo(x, y);
+        ctx.arc(x, y, 3, 0, Math.PI * 2);
       }
     }
   }
+  ctx.fill();
   ctx.stroke();
   ctx.restore();
 }
@@ -997,27 +1000,28 @@ function setupControls() {
     if (state.gameState !== 'playing' || state.player.isFalling) return;
     initAudio();
     
-    state.isPointerDown = true;
-    state.pointerPos = getMousePos(e);
+    const pos = getMousePos(e);
+    state.targetPos = { x: pos.x, y: pos.y };
     
     // 加速開始音（ピュン！）
     playSound('dash');
+    
+    // クリック地点にかわいいポップ波紋エフェクト
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2;
+      state.particles.push(new JellyParticle(
+        pos.x, pos.y,
+        'rgba(255, 182, 193, 0.65)',
+        6,
+        Math.cos(angle) * 2.2,
+        Math.sin(angle) * 2.2,
+        0.045
+      ));
+    }
   };
   
-  const handlePointerMove = (e) => {
-    if (!state.isPointerDown) return;
-    state.pointerPos = getMousePos(e);
-  };
-  
-  const handlePointerUp = () => {
-    state.isPointerDown = false;
-  };
-  
-  // PC / モバイル 共通のポインターリスナー
+  // クリックした時だけ目的地を設定
   state.canvas.addEventListener('pointerdown', handlePointerDown);
-  window.addEventListener('pointermove', handlePointerMove);
-  window.addEventListener('pointerup', handlePointerUp);
-  window.addEventListener('pointercancel', handlePointerUp);
 }
 
 // 浮遊テキスト通知
