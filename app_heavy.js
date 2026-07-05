@@ -1112,26 +1112,51 @@ function showFloatMessage(text, color) {
 // --- DOM UI Setup ---
 
 function setupUI() {
+  const startBtn = document.getElementById('start-game-btn');
   const restartBtn = document.getElementById('restart-btn');
   const quitBtn = document.getElementById('quit-btn');
   const shareBtn = document.getElementById('share-btn');
   const gameoverDialog = document.getElementById('gameover-dialog');
   
-  // 難易度別の即時スタートボタンのハンドリング
+  // フォールバック 1: 古い難易度切り替えトグルのハンドリング (もしHTMLが古いキャッシュのままの場合)
+  const diffBtns = document.querySelectorAll('.btn-diff');
+  if (diffBtns.length > 0) {
+    diffBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        diffBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.difficulty = btn.dataset.diff;
+        playSound('hit', 0.8);
+      });
+    });
+  }
+  
+  // フォールバック 2: 古い「アリーナであそぶ！」ボタンのハンドリング (もしHTMLが古いキャッシュのままの場合)
+  if (startBtn) {
+    startBtn.addEventListener('click', startGame);
+  }
+  
+  // 新しい「難易度別の即時スタートボタン」のハンドリング (HTMLが最新の場合)
   const startBtns = document.querySelectorAll('.btn-start');
-  startBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      state.difficulty = btn.dataset.diff;
+  if (startBtns.length > 0) {
+    startBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.difficulty = btn.dataset.diff;
+        startGame();
+      });
+    });
+  }
+  
+  if (restartBtn) {
+    restartBtn.addEventListener('click', () => {
+      gameoverDialog.close();
       startGame();
     });
-  });
+  }
   
-  restartBtn.addEventListener('click', () => {
-    gameoverDialog.close();
-    startGame();
-  });
-  
-  quitBtn.addEventListener('click', quitGame);
+  if (quitBtn) {
+    quitBtn.addEventListener('click', quitGame);
+  }
   
   shareBtn.addEventListener('click', () => {
     const textToCopy = `【ぷにぷにアリーナ】ぷるぷる押し出しバトル！\n難易度: ${state.difficulty === 'easy' ? 'やさしい' : state.difficulty === 'hard' ? 'ハード' : 'ふつう'}\n到達WAVE: WAVE ${state.wave}\nおとしたゼリー: ${state.defeated}匹\nぷにっと吹き飛ばして生き残れ！🍮💥\n#ぷにぷにアリーナ`;
