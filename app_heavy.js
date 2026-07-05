@@ -3,7 +3,7 @@ const state = {
   gameState: 'lobby', // 'lobby', 'playing', 'gameover'
   wave: 1,
   defeated: 0,
-  highScore: 1,
+  highScores: { easy: 1, normal: 1, hard: 1 }, // 難易度別ハイスコア
   multiplier: 1.0,
   lastDefeatTime: 0,
   
@@ -17,12 +17,15 @@ const state = {
   enemies: [],
   particles: [],
   powerups: [],
+  bombs: [], // イチゴ爆弾
+  lastBombSpawnTime: 0,
   
   // Pointer Controls (目的地クリック移動用)
   targetPos: null,
   
   // Game Difficulty ('easy', 'normal', 'hard')
   difficulty: 'normal',
+  muted: false, // ミュート状態
   
   // Arena Configuration
   arena: {
@@ -54,6 +57,7 @@ function initAudio() {
 }
 
 function playSound(type, param = 1) {
+  if (state.muted) return; // ミュート中は即座にリターン
   if (!state.audioCtx) return;
   if (state.audioCtx.state === 'suspended') {
     state.audioCtx.resume();
@@ -184,6 +188,130 @@ function playSound(type, param = 1) {
         osc.stop(now + idx * 0.15 + 0.5);
       });
       break;
+    }
+  }
+}
+
+// --- Strawberry Bomb Obstacle System (イチゴ爆弾) ---
+class StrawberryBomb {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+    this.radius = 24;
+    this.maxTimer = 180; // 3秒 (60fps想定)
+    this.timer = this.maxTimer;
+    this.scale = 1.0;
+    this.wobbleSpeed = 0;
+    this.color = '#ff4d6d';
+  }
+  
+  update() {
+    this.timer--;
+    
+    // 爆発寸前の1秒（60フレーム）はブルブル震えて光る
+    if (this.timer < 60) {
+      this.wobbleSpeed = Math.sin(performance.now() * 0.08) * 4;
+      this.color = Math.floor(this.timer / 4) % 2 === 0 ? '#ff1a40' : '#fdf6ec';
+      this.scale = 1.0 + Math.sin(performance.now() * 0.06) * 0.12;
+    } else {
+      this.color = Math.floor(this.timer / 15) % 2 === 0 ? '#ff4d6d' : '#ffd2b3';
+    }
+    
+    return this.timer > 0;
+  }
+  
+  draw(ctx) {
+    ctx.save();
+    ctx.translate(this.x + (this.timer < 60 ? this.wobbleSpeed : 0), this.y);
+    ctx.scale(this.scale, this.scale);
+    
+    // 爆弾の影
+    ctx.fillStyle = 'rgba(74, 62, 61, 0.15)';
+    ctx.beginPath();
+    ctx.ellipse(0, this.radius - 2, this.radius * 0.8, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 爆弾本体（可愛いイチゴ）
+    ctx.fillStyle = this.color;
+    ctx.strokeStyle = '#4a3e3d';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(0, -2, this.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    
+    // イチゴのつぶつぶ
+    ctx.fillStyle = '#fdf6ec';
+    ctx.beginPath();
+    ctx.arc(-8, -4, 2, 0, Math.PI * 2);
+    ctx.arc(8, -4, 2, 0, Math.PI * 2);
+    ctx.arc(0, 4, 2, 0, Math.PI * 2);
+    ctx.arc(-5, 8, 1.5, 0, Math.PI * 2);
+    ctx.arc(5, 8, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // イチゴのヘタ（緑の葉っぱ 🌿）
+    ctx.fillStyle = '#40c9a2';
+    ctx.beginPath();
+    ctx.moveTo(-12, -this.radius);
+    ctx.quadraticCurveTo(0, -this.radius - 6, 12, -this.radius);
+    ctx.quadraticCurveTo(0, -this.radius + 2, -12, -this.radius);
+    ctx.fill();
+    ctx.stroke();
+    
+    // カウントダウン数字
+    ctx.fillStyle = '#fdf6ec';
+    ctx.font = '900 15px Fredoka';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const sec = Math.ceil(this.timer / 60);
+    ctx.fillText(sec, 0, -2);
+    
+    ctx.restore();
+  }
+  
+  explode() {
+    playSound('hit', 2.0); // 爆発音
+    
+    const blastRadius = 140;
+    const targets = [state.player, ...state.enemies];
+    
+    targets.forEach(t => {
+      if (!t || t.isFalling) return;
+      
+      const dx = t.x - this.x;
+      const dy = t.y - this.y;
+      const dist = Math.hypot(dx, dy);
+      
+      if (dist < blastRadius) {
+        const angle = Math.atan2(dy, dx);
+        // 中心に近いほど強烈に吹き飛ばす
+        const force = (1.0 - (dist / blastRadius)) * 28.0;
+        
+        // 質量補正（重いプレイヤーもハード難易度では大きく吹っ飛ぶ）
+        const massFactor = 40.0 / t.mass;
+        const actualForce = force * Math.max(0.12, massFactor);
+        
+        t.vx += Math.cos(angle) * actualForce;
+        t.vy += Math.sin(angle) * actualForce;
+        
+        // 被弾した瞬間に「ぷにっ」と縮む変形演出
+        t.scale = 0.65;
+      }
+    });
+    
+    // 爆発バブルパーティクルを大量生成
+    for (let i = 0; i < 18; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = Math.random() * 5 + 3;
+      state.particles.push(new JellyParticle(
+        this.x, this.y,
+        Math.random() < 0.5 ? '#ff4d6d' : '#fca311',
+        Math.random() * 10 + 6,
+        Math.cos(angle) * speed,
+        Math.sin(angle) * speed,
+        0.025
+      ));
     }
   }
 }
@@ -600,11 +728,66 @@ function initGame() {
   window.addEventListener('resize', resizeCanvas);
   setupControls();
   
-  const saved = localStorage.getItem('bumper_neon_highscore');
+  loadHighScores();
+  loadMuteSetting();
+}
+
+// --- LocalStorage & Mute Helper Functions ---
+function loadHighScores() {
+  const saved = localStorage.getItem('punipuni_highscores_v3');
   if (saved) {
-    state.highScore = parseInt(saved, 10);
-    document.getElementById('best-score').textContent = `WAVE ${state.highScore}`;
+    try {
+      state.highScores = JSON.parse(saved);
+    } catch (e) {
+      console.error(e);
+    }
   }
+  updateHighScoreUI();
+}
+
+function updateHighScoreUI() {
+  const easyEl = document.getElementById('best-easy');
+  const normalEl = document.getElementById('best-normal');
+  const hardEl = document.getElementById('best-hard');
+  
+  if (easyEl) easyEl.textContent = `WAVE ${state.highScores.easy || 1}`;
+  if (normalEl) normalEl.textContent = `WAVE ${state.highScores.normal || 1}`;
+  if (hardEl) hardEl.textContent = `WAVE ${state.highScores.hard || 1}`;
+}
+
+function checkAndSaveHighScore() {
+  const diff = state.difficulty;
+  const currentWave = state.wave;
+  const prevBest = state.highScores[diff] || 1;
+  
+  if (currentWave > prevBest) {
+    state.highScores[diff] = currentWave;
+    localStorage.setItem('punipuni_highscores_v3', JSON.stringify(state.highScores));
+    updateHighScoreUI();
+    return true; // 新記録！
+  }
+  return false;
+}
+
+function loadMuteSetting() {
+  const saved = localStorage.getItem('punipuni_muted_v3');
+  state.muted = saved === 'true';
+  updateMuteUI();
+}
+
+function toggleMute() {
+  state.muted = !state.muted;
+  localStorage.setItem('punipuni_muted_v3', state.muted ? 'true' : 'false');
+  updateMuteUI();
+}
+
+function updateMuteUI() {
+  const lobbyMute = document.getElementById('lobby-mute-btn');
+  const gameMute = document.getElementById('game-mute-btn');
+  const icon = state.muted ? '🔇' : '🔊';
+  
+  if (lobbyMute) lobbyMute.textContent = icon;
+  if (gameMute) gameMute.textContent = icon;
 }
 
 function resizeCanvas() {
@@ -636,6 +819,8 @@ function startGame() {
   state.activePowerup = null;
   state.targetPos = null;
   state.arena.radius = state.arena.baseRadius; // アリーナのサイズをリセット
+  state.bombs = []; // イチゴ爆弾クリア
+  state.lastBombSpawnTime = performance.now(); // 爆弾スポーンタイマー開始
   
   // 難易度に応じたプレイヤーの質量設定 (ハードは非常に軽く、敵に吹き飛ばされやすくなる！)
   let playerMass = 1400;
@@ -668,6 +853,7 @@ function startGame() {
 function startWave() {
   state.enemies = [];
   state.powerups = [];
+  state.bombs = []; // 爆弾リセット
   state.arena.radius = state.arena.baseRadius; // WAVE開始時にアリーナサイズを必ずリセット！
   
   // プレイヤーの位置と速度を中央に安全リセット (スポーン衝突や再帰ループ防止)
@@ -678,6 +864,9 @@ function startWave() {
     state.player.vy = 0;
     state.targetPos = null;
   }
+  
+  // 爆弾のインターバルタイマーもリセット
+  state.lastBombSpawnTime = performance.now();
   
   const count = Math.min(3 + state.wave * 2, 16);
   const types = ['enemy'];
@@ -849,22 +1038,23 @@ function gameOver() {
   state.gameState = 'gameover';
   playSound('gameover');
   
-  if (state.wave > state.highScore) {
-    state.highScore = state.wave;
-    localStorage.setItem('bumper_neon_highscore', state.wave);
-    document.getElementById('best-score').textContent = `WAVE ${state.highScore}`;
-  }
+  // ハイスコアのチェックと難易度別保存
+  const isNewRecord = checkAndSaveHighScore();
   
   document.getElementById('result-wave').textContent = state.wave;
   document.getElementById('result-defeated').textContent = state.defeated;
   
   const msgBox = document.getElementById('result-text-msg');
-  if (state.wave === 1) {
-    msgBox.textContent = 'ながおしして、ゆっくり狙ってみよう！🍮';
-  } else if (state.wave < 5) {
-    msgBox.textContent = 'すごいです！てきをどんどん押し出しちゃおう！🌟';
+  if (isNewRecord) {
+    msgBox.innerHTML = `<span style="color: #ff4d6d; font-weight: 900; font-size: 1.1rem;">👑 ハイスコアこうしん！ 👑</span><br>この難易度での最高きろくをぬりかえたよ！`;
   } else {
-    msgBox.textContent = 'てんさいゼリーマスター！アリーナのキングです！👑';
+    if (state.wave === 1) {
+      msgBox.textContent = 'クリックした場所に向かってツルッと動くよ！🍮';
+    } else if (state.wave < 5) {
+      msgBox.textContent = 'すごいです！てきをどんどん押し出しちゃおう！🌟';
+    } else {
+      msgBox.textContent = 'てんさいゼリーマスター！アリーナのキングです！👑';
+    }
   }
   
   const dialog = document.getElementById('gameover-dialog');
@@ -910,7 +1100,38 @@ function gameLoop() {
       // 敵が全滅したら、次のWAVE開始に向けてアリーナを元のサイズへ滑らかに復元
       state.arena.radius += (state.arena.baseRadius - state.arena.radius) * 0.08;
     }
+    
+    // イチゴ爆弾の自動スポーン (WAVE進行中のみ、8〜13秒間隔で降る)
+    const now = performance.now();
+    const bombInterval = 8500 + Math.random() * 4500;
+    if (activeEnemiesCount > 0 && now - state.lastBombSpawnTime > bombInterval) {
+      state.lastBombSpawnTime = now;
+      
+      // プレイヤーの周囲を避けつつ、アリーナ内にスポーン
+      const spawnAngle = Math.random() * Math.PI * 2;
+      const maxSpawnDist = Math.max(30, state.arena.radius - 80);
+      const dist = Math.random() * maxSpawnDist + 20;
+      
+      const bx = state.arena.cx + Math.cos(spawnAngle) * dist;
+      const by = state.arena.cy + Math.sin(spawnAngle) * dist;
+      
+      // プレイヤーから最低 90px 以上離してスポーン (直撃防止)
+      if (Math.hypot(bx - state.player.x, by - state.player.y) > 90) {
+        state.bombs.push(new StrawberryBomb(bx, by));
+        showFloatMessage("ばくだん注意！ 🍓💣", '#ff4d6d');
+      }
+    }
   }
+  
+  // イチゴ爆弾の更新 ＆ 描画 ＆ 爆発ハンドリング
+  state.bombs = state.bombs.filter(b => {
+    const alive = b.update();
+    b.draw(ctx);
+    if (!alive) {
+      b.explode();
+    }
+    return alive;
+  });
   
   // 2. プレイヤーの目的地への自動加速移動 (徐々に加速 ＆ 氷の上のスライド慣性)
   if (state.targetPos && state.player && !state.player.isFalling) {
@@ -1175,6 +1396,17 @@ function setupUI() {
   if (quitBtn) {
     quitBtn.addEventListener('click', quitGame);
   }
+  
+  // ミュート切り替えボタンのイベントハンドリング
+  const lobbyMuteBtn = document.getElementById('lobby-mute-btn');
+  const gameMuteBtn = document.getElementById('game-mute-btn');
+  
+  const handleToggleMute = () => {
+    toggleMute();
+  };
+  
+  if (lobbyMuteBtn) lobbyMuteBtn.addEventListener('click', handleToggleMute);
+  if (gameMuteBtn) gameMuteBtn.addEventListener('click', handleToggleMute);
   
   shareBtn.addEventListener('click', () => {
     const textToCopy = `【ぷにぷにアリーナ】ぷるぷる押し出しバトル！\n難易度: ${state.difficulty === 'easy' ? 'やさしい' : state.difficulty === 'hard' ? 'ハード' : 'ふつう'}\n到達WAVE: WAVE ${state.wave}\nおとしたゼリー: ${state.defeated}匹\nぷにっと吹き飛ばして生き残れ！🍮💥\n#ぷにぷにアリーナ`;
