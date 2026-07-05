@@ -26,6 +26,7 @@ const state = {
     cx: 0,
     cy: 0,
     radius: 0,
+    baseRadius: 0, // 基準サイズ
     glowAngle: 0
   },
   
@@ -313,7 +314,10 @@ class Bumper {
     const now = performance.now();
     if (now - this.lastDashTime > this.dashCooldown) {
       this.lastDashTime = now;
-      this.dashCooldown = Math.random() * 2500 + 1000;
+      
+      // WAVEが進むほど敵のダッシュ頻度をアップ (WAVE1で平均2秒、WAVE10で平均0.8秒など)
+      const cooldownReduction = 1.0 + (state.wave - 1) * 0.12;
+      this.dashCooldown = (Math.random() * 2000 + 1000) / cooldownReduction;
       
       let targetX = cx;
       let targetY = cy;
@@ -328,10 +332,13 @@ class Bumper {
       
       const angle = Math.atan2(targetY - this.y, targetX - this.x);
       
-      let power = 3.5;
-      if (this.type === 'speedy') power = 6.0;
-      if (this.type === 'heavy') power = 2.5;
-      if (this.type === 'boss') power = 1.8;
+      // WAVEが進むほどダッシュパワーを強化 (WAVEごとに3%上昇)
+      const powerScale = 1.0 + (state.wave - 1) * 0.03;
+      
+      let power = 3.5 * powerScale;
+      if (this.type === 'speedy') power = 6.0 * powerScale;
+      if (this.type === 'heavy') power = 2.5 * powerScale;
+      if (this.type === 'boss') power = 1.8 * powerScale;
       
       this.vx += Math.cos(angle) * power;
       this.vy += Math.sin(angle) * power;
@@ -596,9 +603,14 @@ function resizeCanvas() {
     
     state.arena.cx = state.canvas.width / 2;
     state.arena.cy = state.canvas.height / 2;
-    state.arena.radius = Math.min(state.canvas.width, state.canvas.height) * 0.38;
     
-    if (state.arena.radius < 180) state.arena.radius = 180;
+    const calculatedRadius = Math.min(state.canvas.width, state.canvas.height) * 0.38;
+    state.arena.baseRadius = calculatedRadius < 180 ? 180 : calculatedRadius;
+    
+    // プレイ中以外、または初期化時はアリーナ半径を基準サイズに設定
+    if (state.gameState !== 'playing' || state.arena.radius === 0) {
+      state.arena.radius = state.arena.baseRadius;
+    }
   }
 }
 
@@ -612,6 +624,7 @@ function startGame() {
   state.powerups = [];
   state.activePowerup = null;
   state.targetPos = null;
+  state.arena.radius = state.arena.baseRadius; // アリーナのサイズをリセット
   
   // プレイヤー生成 (アリーナの中央、巨大な鉄球ゼリー)
   state.player = new Bumper(
@@ -649,16 +662,14 @@ function startWave() {
   const isBossWave = state.wave % 5 === 0;
   
   if (isBossWave) {
-    const bossRadius = 50;
-    const spawnAngle = Math.random() * Math.PI * 2;
-    const bossX = state.arena.cx + Math.cos(spawnAngle) * (state.arena.radius * 0.5);
-    const bossY = state.arena.cy + Math.sin(spawnAngle) * (state.arena.radius * 0.5);
+    const waveScale = 1.0 + (state.wave - 5) * 0.12;
+    const bossRadius = 50 * (1.0 + (state.wave - 5) * 0.02);
     
     state.enemies.push(new Bumper(
       bossX, bossY,
       bossRadius,
       '#c8b6ff', // パステルパープル (巨峰)
-      1600,
+      1600 * waveScale, // ボスもWAVE進行で超巨大・超重量化
       'boss'
     ));
     
@@ -691,18 +702,22 @@ function spawnEnemyRandomly(types = ['enemy']) {
   
   const selectedType = types[Math.floor(Math.random() * types.length)];
   
-  let radius = 20;
+  // WAVE進行に応じたスケール係数 (WAVEが進むほど敵が大きく、重くなる)
+  const waveScale = 1.0 + (state.wave - 1) * 0.09;
+  const sizeScale = 1.0 + (state.wave - 1) * 0.02;
+  
+  let radius = 20 * sizeScale;
   let color = '#ff85a1'; // イチゴピンク (Normal)
-  let mass = 20;
+  let mass = 20 * waveScale;
   
   if (selectedType === 'speedy') {
-    radius = 16;
+    radius = 16 * sizeScale;
     color = '#b7e4c7'; // ミントグリーン
-    mass = 12;
+    mass = 12 * waveScale;
   } else if (selectedType === 'heavy') {
-    radius = 28;
+    radius = 28 * sizeScale;
     color = '#ffd166'; // プリンイエロー
-    mass = 75;
+    mass = 75 * waveScale;
   }
   
   state.enemies.push(new Bumper(x, y, radius, color, mass, selectedType));
@@ -839,6 +854,19 @@ function gameLoop() {
   
   // 1. アリーナ（リング）の描画
   drawArena(ctx);
+  
+  // アリーナの縮小・復元ロジック (敵が残っている間はじわじわ収縮して緊張感を出す)
+  const activeEnemiesCount = state.enemies.filter(e => !e.isFalling).length;
+  if (state.gameState === 'playing') {
+    if (activeEnemiesCount > 0) {
+      // 敵が残っている間は、じわじわ縮小 (WAVEが進むほど縮小スピードアップ)
+      const shrinkSpeed = 0.08 + (state.wave * 0.015);
+      state.arena.radius = Math.max(125, state.arena.radius - shrinkSpeed);
+    } else {
+      // 敵が全滅したら、次のWAVE開始に向けてアリーナを元のサイズへ滑らかに復元
+      state.arena.radius += (state.arena.baseRadius - state.arena.radius) * 0.08;
+    }
+  }
   
   // 2. プレイヤーの目的地への自動加速移動 (徐々に加速 ＆ 到着前に自動減速)
   if (state.targetPos && state.player && !state.player.isFalling) {
