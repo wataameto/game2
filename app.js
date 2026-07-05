@@ -1003,9 +1003,9 @@ function drawArena(ctx) {
     arena.cx - arena.radius, arena.cy - arena.radius,
     arena.cx + arena.radius, arena.cy + arena.radius
   );
-  gradient.addColorStop(0, 'var(--neon-cyan)');
-  gradient.addColorStop(0.5, 'var(--neon-magenta)');
-  gradient.addColorStop(1, 'var(--neon-cyan)');
+  gradient.addColorStop(0, '#00f0ff');
+  gradient.addColorStop(0.5, '#ff007f');
+  gradient.addColorStop(1, '#00f0ff');
   
   ctx.strokeStyle = gradient;
   ctx.lineWidth = 8;
